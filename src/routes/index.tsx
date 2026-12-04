@@ -41,6 +41,7 @@ import {
   PlansPage,
   PlansSignupPage,
   PaymentReportsPage,
+  CollectedPaymentsPage,
   OrganizationPlanReportsPage,
   PlanQuoteRequestsPage,
   PlanPageViewsPage,
@@ -125,6 +126,15 @@ export const router = createBrowserRouter(
         element: (
           <Suspense fallback={<PageLoader />}>
             <DashboardPage />
+          </Suspense>
+        ),
+      },
+      {
+        path: 'payments/collected-this-month',
+        handle: { title: 'Cobrado este mes' },
+        element: (
+          <Suspense fallback={<PageLoader />}>
+            <CollectedPaymentsPage />
           </Suspense>
         ),
       },

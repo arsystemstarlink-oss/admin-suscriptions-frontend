@@ -28,6 +28,7 @@ export const ConsultaPage = lazy(() => import('@/pages/public/ConsultaPage').the
 export const PlansPage = lazy(() => import('@/pages/public/PlansPage').then(m => ({ default: m.PlansPage })))
 export const PlansSignupPage = lazy(() => import('@/pages/public/PlansSignupPage').then(m => ({ default: m.PlansSignupPage })))
 export const PaymentReportsPage = lazy(() => import('@/pages/admin/PaymentReportsPage').then(m => ({ default: m.PaymentReportsPage })))
+export const CollectedPaymentsPage = lazy(() => import('@/pages/payments/CollectedPaymentsPage').then(m => ({ default: m.CollectedPaymentsPage })))
 export const OrganizationPlanReportsPage = lazy(() => import('@/pages/admin/OrganizationPlanReportsPage').then(m => ({ default: m.OrganizationPlanReportsPage })))
 export const PlanQuoteRequestsPage = lazy(() => import('@/pages/admin/PlanQuoteRequestsPage').then(m => ({ default: m.PlanQuoteRequestsPage })))
 export const PlanPageViewsPage = lazy(() => import('@/pages/admin/PlanPageViewsPage').then(m => ({ default: m.PlanPageViewsPage })))

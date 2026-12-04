@@ -93,6 +93,7 @@ export function FinancialSummary({ organizationId, enabled }: FinancialSummaryPr
           icon={CheckCircle}
           iconClass="text-success"
           rate={activeRate}
+          href="/payments/collected-this-month"
         />
         <FinancialTile
           label="Por cobrar"

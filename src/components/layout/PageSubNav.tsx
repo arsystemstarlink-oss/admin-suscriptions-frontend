@@ -44,6 +44,7 @@ export function PageSubNav({ tabs, title, subtitle }: PageSubNavProps) {
             key={tab.to}
             to={tab.to}
             end={tab.end}
+            viewTransition
             title={tab.label}
             aria-label={badgeCount > 0 ? `${tab.label}, ${badgeCount} pendientes` : tab.label}
             className={({ isActive }) =>

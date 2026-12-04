@@ -35,6 +35,7 @@ import {
   WhatsAppPlatformPanel,
   WhatsAppPlatformTemplates,
   WhatsAppTemplatesStep,
+  WhatsAppProtectedTriggersSection,
   WhatsAppTestStep,
   WhatsAppWebhooksStep,
   type SetupStepState,
@@ -51,6 +52,7 @@ import { cn } from '@/lib/utils'
 import type {
   OrganizationWhatsAppConfig,
   WhatsAppConnectionCheck,
+  WhatsAppMode,
   WhatsAppTemplateState,
 } from '@/types/api'
 
@@ -155,31 +157,43 @@ function ExternalHelpLink({ href, children }: { href: string; children: React.Re
   )
 }
 
-const HOW_IT_WORKS = [
-  {
-    Icon: Smartphone,
-    title: 'Los mensajes salen de tu número',
-    text: 'Usas tu propio número de WhatsApp Business a través de tu cuenta de Twilio, el servicio que hace los envíos. Twilio te cobra cada mensaje directamente a ti.',
-  },
-  {
-    Icon: FileCheck,
-    title: 'WhatsApp aprueba el texto una vez',
-    text: 'Para escribirle primero a un cliente, WhatsApp exige un mensaje aprobado: una plantilla. Tú eliges el texto y la app se encarga de pedir la aprobación.',
-  },
-  {
-    Icon: BellRing,
-    title: 'Después, la app avisa sola',
-    text: 'Cada día revisa los vencimientos y envía el recordatorio, el aviso de vencimiento o el de suspensión según lo que elijas en «Cuándo avisar».',
-  },
-  {
-    Icon: MessagesSquare,
-    title: 'Las respuestas llegan a Chats',
-    text: 'Si un cliente contesta, lo ves y le respondes desde la sección Chats.',
-  },
-]
-
-function HowItWorks({ defaultOpen }: { defaultOpen: boolean }) {
+function HowItWorks({
+  defaultOpen,
+  mode,
+}: {
+  defaultOpen: boolean
+  mode: WhatsAppMode
+}) {
   const [open, setOpen] = useState(defaultOpen)
+  const steps = [
+    {
+      Icon: Smartphone,
+      title: mode === 'platform' ? 'La plataforma comparte su número' : 'Tu organización usa su número',
+      text:
+        mode === 'platform'
+          ? 'Twilio envía desde la cuenta y el número que administra el super-admin para las organizaciones en modo plataforma.'
+          : 'Twilio realiza los envíos desde la cuenta y el número configurados por tu organización.',
+    },
+    {
+      Icon: FileCheck,
+      title: 'Meta aprueba las plantillas',
+      text: 'La plantilla se crea y se envía a revisión en Meta Business Manager. La app prepara los datos; no solicita la aprobación. Tras aprobarse, se confirma aquí para activarla en Twilio.',
+    },
+    {
+      Icon: BellRing,
+      title: 'Las reglas deciden cuándo avisar',
+      text:
+        mode === 'platform'
+          ? 'Cada organización configura cuándo quiere recibir los avisos. Las plantillas de esta cuenta se comparten entre quienes usan el número de la plataforma.'
+          : 'La app aplica las reglas de esta organización, como los días de recordatorio y los avisos que estén activados.',
+    },
+    {
+      Icon: MessagesSquare,
+      title: 'Las respuestas llegan a Chats',
+      text: 'Si un cliente contesta, puedes verlo y responder desde la sección Chats.',
+    },
+  ]
+
   return (
     <details
       open={open}
@@ -191,7 +205,7 @@ function HowItWorks({ defaultOpen }: { defaultOpen: boolean }) {
         <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
       </summary>
       <ul className="grid gap-3 px-3 pb-3 sm:grid-cols-2">
-        {HOW_IT_WORKS.map(({ Icon, title, text }) => (
+        {steps.map(({ Icon, title, text }) => (
           <li key={title} className="flex items-start gap-2">
             <Icon className="mt-0.5 h-4 w-4 shrink-0 text-primary-text" aria-hidden="true" />
             <span>
@@ -460,10 +474,6 @@ function RulesSection({
   )
   const [dueDateWarningEnabled, setDueDateWarningEnabled] = useState(config.rules.dueDateWarningEnabled)
   const [suspensionNoticeEnabled, setSuspensionNoticeEnabled] = useState(config.rules.suspensionNoticeEnabled)
-  const [overdueReminderEnabled, setOverdueReminderEnabled] = useState(config.rules.overdueReminderEnabled !== false)
-  const [paymentConfirmationEnabled, setPaymentConfirmationEnabled] = useState(
-    config.rules.paymentConfirmationEnabled !== false,
-  )
   const [templates, setTemplates] = useState(config.templates)
 
   // Por valor: guardar la conexión devuelve otro objeto y no debe borrar lo que se está editando aquí.
@@ -474,8 +484,6 @@ function RulesSection({
     setReminderDays(rules.reminderDaysBefore.filter((day) => REMINDER_DAY_OPTIONS.includes(day)))
     setDueDateWarningEnabled(rules.dueDateWarningEnabled)
     setSuspensionNoticeEnabled(rules.suspensionNoticeEnabled)
-    setOverdueReminderEnabled(rules.overdueReminderEnabled !== false)
-    setPaymentConfirmationEnabled(rules.paymentConfirmationEnabled !== false)
   }, [savedRules])
   useEffect(() => {
     setTemplates(JSON.parse(savedTemplates))
@@ -492,8 +500,6 @@ function RulesSection({
             .sort((a, b) => b - a),
           dueDateWarningEnabled,
           suspensionNoticeEnabled,
-          overdueReminderEnabled,
-          paymentConfirmationEnabled,
         },
         ...(ownAccount
           ? {
@@ -509,9 +515,7 @@ function RulesSection({
   const schedule = [
     reminderDays.length > 0 && `${formatReminderDays(reminderDays)} antes: recordatorio de pago.`,
     dueDateWarningEnabled && 'El día del vencimiento: aviso de vencimiento.',
-    overdueReminderEnabled && 'El primer día vencido: recordatorio de deuda vencida.',
     suspensionNoticeEnabled && 'Al suspender el servicio: aviso de suspensión.',
-    paymentConfirmationEnabled && 'Al registrar un pago: confirmación de pago.',
   ].filter((line): line is string => Boolean(line))
 
   return (
@@ -537,21 +541,6 @@ function RulesSection({
         title="Aviso al suspender el servicio"
         description="Le avisa al cliente cuando su suscripción pasa de activa a suspendida."
       />
-      <ToggleRow
-        id={`org-whatsapp-overdue-reminder-${organizationId}`}
-        checked={overdueReminderEnabled}
-        onChange={setOverdueReminderEnabled}
-        title="Recordatorio al primer día vencido"
-        description="Le avisa una vez cuando su período pasa a vencido y la suscripción sigue activa."
-      />
-      <ToggleRow
-        id={`org-whatsapp-payment-confirmation-${organizationId}`}
-        checked={paymentConfirmationEnabled}
-        onChange={setPaymentConfirmationEnabled}
-        title="Confirmación de pago"
-        description="Le confirma al cliente cuando registras o apruebas su pago."
-      />
-
       <div className="rounded-xl border border-border-subtle bg-surface-muted p-3" aria-live="polite">
         <p className="text-sm font-medium text-foreground">Lo que recibirá cada cliente</p>
         {schedule.length > 0 ? (
@@ -625,16 +614,14 @@ function getConnectionStatus(
 function templateCategory(key: string): string {
   if (key.startsWith('reminder')) return 'reminder'
   if (key.startsWith('dueDateWarning')) return 'dueDateWarning'
-  if (key.startsWith('overdueReminder')) return 'overdueReminder'
-  if (key.startsWith('suspensionNotice')) return 'suspensionNotice'
-  return 'paymentConfirmation'
+  return 'suspensionNotice'
 }
 
 function getTemplatesStatus(
   templates: WhatsAppTemplateState[] | undefined,
   rules: OrganizationWhatsAppConfig['rules'],
 ): StepStatus {
-  if (!templates) return { state: 'loading', summary: 'Los mensajes que WhatsApp debe aprobar.' }
+  if (!templates) return { state: 'loading', summary: 'Plantillas que se preparan en la app y se revisan en Meta.' }
   const needed = templates.filter((template) => isTemplateRequired(template, rules))
   if (needed.length === 0) {
     return { state: 'optional', summary: 'No tienes avisos automáticos activados en «Cuándo avisar».' }
@@ -653,26 +640,35 @@ function getTemplatesStatus(
       state: 'done',
       summary:
         byCategory.size === 1
-          ? 'Tu aviso tiene su mensaje aprobado.'
-          : `Tus ${byCategory.size} avisos tienen su mensaje aprobado.`,
+          ? 'La plantilla requerida está activa en Twilio.'
+          : `Las plantillas requeridas para tus ${byCategory.size} avisos están activas en Twilio.`,
     }
   }
   const statuses = pendingCategories.flatMap((group) => group.map(getTemplateDisplayStatus))
   if (statuses.some((status) => status === 'rejected' || status === 'blocked')) {
-    return { state: 'attention', summary: 'WhatsApp no aceptó algún mensaje. Ajusta el texto y vuelve a enviarlo.' }
+    return { state: 'attention', summary: 'Hay una plantilla rechazada o bloqueada. Prepara una nueva versión.' }
   }
-  const unrequested = statuses.filter((status) => status === 'none').length
-  if (unrequested > 0) {
+  const unprepared = statuses.filter((status) => status === 'none').length
+  if (unprepared > 0) {
+    const prepared = statuses.filter((status) => status === 'pending').length
     return {
       state: 'todo',
-      summary: unrequested === 1 ? 'Falta enviar 1 mensaje a aprobación.' : `Falta enviar ${unrequested} mensajes a aprobación.`,
+      summary: [
+        unprepared === 1 ? 'Falta preparar 1 plantilla.' : `Faltan preparar ${unprepared} plantillas.`,
+        prepared > 0 && `${prepared} borradores ya están preparados.`,
+      ]
+        .filter((part): part is string => Boolean(part))
+        .join(' '),
     }
   }
-  return { state: 'waiting', summary: 'WhatsApp está revisando tus mensajes. Se activan solos.' }
+  return {
+    state: 'waiting',
+    summary: 'Cuando Meta apruebe los borradores, confirma aquí para activar las plantillas en Twilio.',
+  }
 }
 
 type StepId = 'connection' | 'webhooks' | 'test'
-type WhatsAppSection = 'settings' | 'templates' | 'failures'
+type WhatsAppSection = 'settings' | 'templates' | 'triggers' | 'failures'
 
 export function OrganizationWhatsAppSettings({
   organizationId,
@@ -731,8 +727,6 @@ function OwnAccountSteps({
 
   return (
     <>
-      <HowItWorks defaultOpen={!config.readiness.ready} />
-
       {config.readiness.usingLegacyTemplates && (
         <p className="rounded-md border border-border bg-surface-muted p-3 text-xs text-muted-foreground">
           Las plantillas actuales provienen de la configuración antigua del servidor. Al guardar,
@@ -757,7 +751,7 @@ function OwnAccountSteps({
         </SetupStep>
         <SetupStep
           id={stepId('webhooks')}
-          number={3}
+          number={2}
           title="Recibe las respuestas"
           {...webhooksStatus}
           open={openStep === 'webhooks'}
@@ -771,7 +765,7 @@ function OwnAccountSteps({
         </SetupStep>
         <SetupStep
           id={stepId('test')}
-          number={4}
+          number={3}
           title="Envía una prueba"
           {...testStatus}
           open={openStep === 'test'}
@@ -799,7 +793,7 @@ function WhatsAppSetupGuide({
     ? 'Mientras falte, las organizaciones que usan el WhatsApp de la plataforma no envían avisos.'
     : usesPlatform
       ? 'Si no quieres esperar, puedes cambiar a tu propio número.'
-      : 'Completa la conexión en Configuración y envía los mensajes a aprobación en Plantillas.'
+      : 'Prepara las plantillas en Meta y registra aquí la aprobación para activarlas en Twilio.'
   const [activeSection, setActiveSection] = useState<WhatsAppSection>(() =>
     isTwilioReady(config.twilio) && !config.readiness.ready ? 'templates' : 'settings',
   )
@@ -811,7 +805,12 @@ function WhatsAppSetupGuide({
     setTemplateSetupOpen(true)
   }
   const changeSection = (value: string) => {
-    if (value === 'settings' || value === 'templates' || value === 'failures') {
+    if (
+      value === 'settings' ||
+      value === 'templates' ||
+      value === 'triggers' ||
+      value === 'failures'
+    ) {
       setActiveSection(value)
     }
   }
@@ -837,17 +836,27 @@ function WhatsAppSetupGuide({
       </header>
 
       <Tabs value={activeSection} onValueChange={changeSection}>
-        <SettingsTabsList aria-label="Secciones de WhatsApp" className="grid-cols-3">
+        <SettingsTabsList
+          aria-label="Secciones de WhatsApp"
+          className={isPlatformAccount ? 'grid-cols-4' : 'grid-cols-3'}
+        >
           <SettingsTabTrigger
             value="settings"
             icon={Settings2}
-            label="Configuración"
+            label={isPlatformAccount ? 'Cuenta y envío' : 'Configuración'}
           />
           <SettingsTabTrigger
             value="templates"
             icon={FileCheck}
-            label="Plantillas"
+            label="Contenido"
           />
+          {isPlatformAccount && (
+            <SettingsTabTrigger
+              value="triggers"
+              icon={BellRing}
+              label="Disparadores"
+            />
+          )}
           <SettingsTabTrigger
             value="failures"
             icon={AlertTriangle}
@@ -857,7 +866,10 @@ function WhatsAppSetupGuide({
         </SettingsTabsList>
 
         <TabsContent value="settings" forceMount className="mt-4 space-y-5 data-[state=inactive]:hidden">
-          <HowItWorks defaultOpen={!config.readiness.ready} />
+          <HowItWorks
+            defaultOpen={!config.readiness.ready}
+            mode={isPlatformAccount || usesPlatform ? 'platform' : 'own'}
+          />
           {platform && (
             <WhatsAppModePicker
               mode={usesPlatform ? 'platform' : 'own'}
@@ -911,6 +923,12 @@ function WhatsAppSetupGuide({
         <TabsContent value="templates" forceMount className="mt-4 space-y-3 data-[state=inactive]:hidden">
           {usesPlatform && platform ? (
             <WhatsAppPlatformTemplates platform={platform} rules={config.rules} />
+          ) : isPlatformAccount ? (
+            <WhatsAppTemplatesStep
+              organizationId={organizationId}
+              twilioReady={isTwilioReady(config.twilio)}
+              rules={config.rules}
+            />
           ) : (
             <>
               {config.readiness.usingLegacyTemplates && (
@@ -922,7 +940,7 @@ function WhatsAppSetupGuide({
               <SetupStep
                 id={`whatsapp-step-templates-${organizationId}`}
                 number={2}
-                title="Aprueba tus mensajes"
+                title="Prepara y activa tus plantillas"
                 {...templatesStatus}
                 open={templateSetupOpen}
                 onToggle={() => setTemplateSetupOpen((open) => !open)}
@@ -936,6 +954,12 @@ function WhatsAppSetupGuide({
             </>
           )}
         </TabsContent>
+
+        {isPlatformAccount && (
+          <TabsContent value="triggers" forceMount className="mt-4 data-[state=inactive]:hidden">
+            <WhatsAppProtectedTriggersSection />
+          </TabsContent>
+        )}
 
         <TabsContent value="failures" forceMount className="mt-4 data-[state=inactive]:hidden">
           <WhatsAppFailuresSection organizationId={organizationId} />

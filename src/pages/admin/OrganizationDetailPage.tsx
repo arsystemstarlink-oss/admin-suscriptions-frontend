@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ArrowRight, Building2, Edit, ExternalLink, Link2, MessageCircle, ReceiptText, Trash2, Users } from 'lucide-react'
 import { useOrganizationDetail, useDeleteOrganization } from '@/hooks/useOrganizations'
 import { useBusinessPlans } from '@/hooks/useOrganizationPlanPaymentReports'
@@ -17,6 +17,7 @@ import { getPlanAdminLimit, getPlanLabel } from '@/lib/business-plan-catalog'
 export function OrganizationDetailPage() {
   const { organizationId = '' } = useParams<{ organizationId: string }>()
   const navigate = useNavigate()
+  const location = useLocation()
   const setOrganization = useOrganizationStore((state) => state.setOrganization)
   const { data, isLoading, isError, refetch, isFetching } = useOrganizationDetail(organizationId)
   const { data: catalogData } = useBusinessPlans()
@@ -62,6 +63,11 @@ export function OrganizationDetailPage() {
       <DetailNav
         backTo="/config/organization"
         backLabel="Volver a organizaciones"
+        breadcrumbs={[
+          { label: 'Ajustes', to: '/config/profile' },
+          { label: 'Organizaciones', to: '/config/organization' },
+          { label: organization.name, to: location.pathname },
+        ]}
         title={<span className="truncate text-sm font-semibold">{organization.name}</span>}
         actions={
           <>

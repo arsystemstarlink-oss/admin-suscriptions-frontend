@@ -53,8 +53,6 @@ export interface OrganizationWhatsAppRules {
   reminderDaysBefore: number[]
   dueDateWarningEnabled: boolean
   suspensionNoticeEnabled: boolean
-  overdueReminderEnabled: boolean
-  paymentConfirmationEnabled: boolean
 }
 
 export type WhatsAppTemplateKey =
@@ -62,28 +60,20 @@ export type WhatsAppTemplateKey =
   | 'reminderV2NoButton'
   | 'dueDateWarningV2'
   | 'dueDateWarningV2NoButton'
-  | 'overdueReminder'
-  | 'overdueReminderNoButton'
   | 'suspensionNoticeV2'
   | 'suspensionNoticeV2NoButton'
-  | 'paymentConfirmation'
-  | 'paymentConfirmationNoButton'
   | 'reminder'
   | 'dueDateWarning'
   | 'suspensionNotice'
 
-/** Las diez plantillas que se piden a Meta (cinco avisos con y sin botón). */
+/** Las seis plantillas que se preparan para crear manualmente en Meta (tres avisos con y sin botón). */
 export type WhatsAppCurrentTemplateKey =
   | 'reminderV2'
   | 'reminderV2NoButton'
   | 'dueDateWarningV2'
   | 'dueDateWarningV2NoButton'
-  | 'overdueReminder'
-  | 'overdueReminderNoButton'
   | 'suspensionNoticeV2'
   | 'suspensionNoticeV2NoButton'
-  | 'paymentConfirmation'
-  | 'paymentConfirmationNoButton'
 
 export type OrganizationWhatsAppTemplates = Partial<Record<WhatsAppTemplateKey, string>>
 
@@ -99,11 +89,12 @@ export interface PlatformWhatsAppSummary {
   templates: {
     key: WhatsAppTemplateKey
     label: string
-    body: string
+    body?: string
     variables: WhatsAppTemplateState['variables']
     contentSid: string | null
+    activeContractStored?: boolean
     maxBodyLength?: number
-    button?: { title: string; sampleUrl: string }
+    button?: { title: string; sampleUrl: string; urlTemplate?: string | null }
   }[]
 }
 
@@ -132,9 +123,19 @@ export interface OrganizationWhatsAppConfig {
 export interface WhatsAppTemplateState {
   key: WhatsAppTemplateKey
   label: string
+  defaultName: string
   defaultBody: string
+  activeBody?: string
+  activeContractStored?: boolean
   variables: {
+    key: WhatsAppTemplateVariableKey
     placeholder: string
+    description: string
+    sample?: string
+    scope?: 'body' | 'button'
+  }[]
+  availableVariables: {
+    key: WhatsAppTemplateVariableKey
     description: string
     sample?: string
     scope?: 'body' | 'button'
@@ -145,24 +146,42 @@ export interface WhatsAppTemplateState {
   /** Límite de Twilio para el cuerpo de esta plantilla. */
   maxBodyLength?: number
   /** Presente en las variantes con botón al portal. */
-  button?: { title: string; sampleUrl: string }
+  button?: {
+    title: string
+    variable: WhatsAppTemplateVariableKey
+    urlTemplate: string | null
+    sampleUrl: string
+  }
   request: {
-    contentSid: string
+    contentSid?: string
     name: string
     body: string
+    variables: WhatsAppTemplateVariableKey[]
+    mode: WhatsAppMode
     status: 'pending' | 'approved' | 'rejected' | 'blocked'
     rejectionReason?: string
-    submittedAt: string
+    preparedAt?: string
+    reviewedAt?: string
+    submittedAt?: string
   } | null
 }
+
+export type WhatsAppTemplateVariableKey =
+  | 'clientName'
+  | 'organizationName'
+  | 'serviceCode'
+  | 'planName'
+  | 'amount'
+  | 'dueDate'
+  | 'daysBefore'
+  | 'portalSlug'
 
 export interface WhatsAppTemplatesResponse {
   templates: WhatsAppTemplateState[]
 }
 
-export interface SubmitMissingWhatsAppTemplatesResponse extends WhatsAppTemplatesResponse {
-  submitted: WhatsAppTemplateKey[]
-  failed: { key: WhatsAppTemplateKey; label: string; message: string }[]
+export interface PrepareMissingWhatsAppTemplatesResponse extends WhatsAppTemplatesResponse {
+  prepared: WhatsAppTemplateKey[]
 }
 
 export interface WhatsAppConnectionCheck {
@@ -637,7 +656,13 @@ export interface Subscription {
   lastNotification?: SubscriptionNotificationState
 }
 
-export type NotificationType = WhatsAppTemplateKey
+/** Conserva los tipos retirados para representar mensajes e informes históricos. */
+export type NotificationType =
+  | WhatsAppTemplateKey
+  | 'overdueReminder'
+  | 'overdueReminderNoButton'
+  | 'paymentConfirmation'
+  | 'paymentConfirmationNoButton'
 export type NotificationDeliveryStatus = 'SENT' | 'DELIVERED' | 'READ' | 'FAILED'
 
 export interface SubscriptionNotificationState {
@@ -1250,6 +1275,7 @@ export type ErrorCode =
   | 'INVALID_TWILIO_CREDENTIALS'
   | 'INVALID_WHATSAPP_TEMPLATE'
   | 'WHATSAPP_TEMPLATE_PENDING'
+  | 'WHATSAPP_TEMPLATE_NOT_PENDING'
   | 'WHATSAPP_PLATFORM_CONFLICT'
   | 'WHATSAPP_TEMPLATE_REQUIRED'
   | 'WHATSAPP_PORTAL_NOT_CONFIGURED'

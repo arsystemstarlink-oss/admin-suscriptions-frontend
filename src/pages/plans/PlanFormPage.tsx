@@ -146,6 +146,11 @@ export function PlanFormPage() {
         backLabel="Volver a planes"
         backTo={returnTo}
         className="mb-4"
+        breadcrumbs={[
+          { label: 'Suscripciones', to: '/subscriptions' },
+          { label: 'Planes', to: '/subscriptions/plans' },
+          { label: isEdit ? 'Editar plan' : 'Nuevo plan', to: location.pathname },
+        ]}
         title={
           <div>
             <h1 className="text-xl font-bold tracking-tight text-foreground">

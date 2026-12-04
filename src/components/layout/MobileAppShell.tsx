@@ -15,6 +15,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import type { Organization } from '@/types/api';
+import { toast } from 'sonner'
 
 const NO_ORGANIZATION_VALUE = '__none__'
 
@@ -52,6 +53,16 @@ export default function MobileAppShell({
     selectedOrganizationId && organizations?.some((org) => org.id === selectedOrganizationId)
       ? selectedOrganizationId
       : NO_ORGANIZATION_VALUE
+  const handleOrganizationChange = (value: string) => {
+    if (value === NO_ORGANIZATION_VALUE) {
+      onOrganizationChange?.(null)
+      toast.info('Vista sin organización seleccionada')
+      return
+    }
+    onOrganizationChange?.(value)
+    const organization = organizations?.find((item) => item.id === value)
+    toast.success(`Organización activa: ${organization?.name ?? 'seleccionada'}`)
+  }
 
   return (
     <div className="flex flex-col h-dvh w-full overflow-x-hidden bg-background text-foreground antialiased [-webkit-tap-highlight-color:transparent] [--mobile-header-h:calc(max(env(safe-area-inset-top),0.75rem)+2.75rem)] [--mobile-nav-h:calc(4.25rem+env(safe-area-inset-bottom))]">
@@ -62,11 +73,11 @@ export default function MobileAppShell({
           {isSuperAdmin && (
             <Select
               value={effectiveValue}
-              onValueChange={(value) => onOrganizationChange?.(value === NO_ORGANIZATION_VALUE ? null : value)}
+              onValueChange={handleOrganizationChange}
             >
               <SelectTrigger
                 aria-label="Organización activa"
-                className="h-8 w-auto max-w-28 shrink-0 gap-1 px-2 text-xs border-border bg-surface-elevated text-surface-elevated-foreground hover:bg-surface-hover hover:text-surface-elevated-foreground [&>span]:truncate"
+                className="h-8 w-auto max-w-32 shrink-0 gap-1 px-2 text-xs border-border bg-surface-elevated text-surface-elevated-foreground hover:bg-surface-hover hover:text-surface-elevated-foreground [&>span]:truncate"
                 title={
                   organizationsLoading
                     ? 'Cargando organizaciones...'
@@ -143,6 +154,7 @@ export default function MobileAppShell({
                 <NavLink
                   to={item.path}
                   end={item.path === '/dashboard'}
+                  viewTransition
                   className="relative flex flex-col items-center justify-center w-full min-h-11 py-2 gap-1 rounded-lg active:scale-95 transition-transform touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   aria-label={item.accessibleLabel}
                 >

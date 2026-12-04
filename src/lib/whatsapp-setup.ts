@@ -1,4 +1,9 @@
-import type { OrganizationWhatsAppRules, WhatsAppTemplateKey, WhatsAppTemplateState } from '@/types/api'
+import type {
+  OrganizationWhatsAppRules,
+  WhatsAppTemplateKey,
+  WhatsAppTemplateState,
+  WhatsAppTemplateVariableKey,
+} from '@/types/api'
 
 /** Identificador con el que el super-admin administra la cuenta de WhatsApp de la plataforma. */
 export const PLATFORM_WHATSAPP_ID = '__platform__'
@@ -40,25 +45,9 @@ const TEMPLATE_USAGE: Record<WhatsAppTemplateKey, (rules: OrganizationWhatsAppRu
   dueDateWarningV2: (rules) => dueDateUsage(rules),
   dueDateWarningV2NoButton: (rules) => dueDateUsage(rules),
   dueDateWarning: (rules) => dueDateUsage(rules),
-  overdueReminder: (rules) =>
-    rules.overdueReminderEnabled
-      ? { enabled: true, when: 'Se envía una vez el primer día en que un período pasa a vencido.' }
-      : { enabled: false, when: 'Desactivado en «Cuándo avisar».' },
-  overdueReminderNoButton: (rules) =>
-    rules.overdueReminderEnabled
-      ? { enabled: true, when: 'Se envía una vez el primer día en que un período pasa a vencido.' }
-      : { enabled: false, when: 'Desactivado en «Cuándo avisar».' },
   suspensionNoticeV2: (rules) => suspensionUsage(rules),
   suspensionNoticeV2NoButton: (rules) => suspensionUsage(rules),
   suspensionNotice: (rules) => suspensionUsage(rules),
-  paymentConfirmation: (rules) =>
-    rules.paymentConfirmationEnabled
-      ? { enabled: true, when: 'Se envía al registrar o aprobar un pago.' }
-      : { enabled: false, when: 'Desactivado en «Cuándo avisar».' },
-  paymentConfirmationNoButton: (rules) =>
-    rules.paymentConfirmationEnabled
-      ? { enabled: true, when: 'Se envía al registrar o aprobar un pago.' }
-      : { enabled: false, when: 'Desactivado en «Cuándo avisar».' },
 }
 
 function reminderUsage(rules: OrganizationWhatsAppRules): TemplateUsage {
@@ -120,10 +109,44 @@ export function validateTemplateBody(
   return null
 }
 
+export function getPositionedTemplateVariables(
+  keys: WhatsAppTemplateVariableKey[],
+  available: WhatsAppTemplateState['availableVariables'],
+): WhatsAppTemplateState['variables'] {
+  return keys.map((key, index) => {
+    const variable = available.find((item) => item.key === key)
+    return variable
+      ? { ...variable, placeholder: `{{${index + 1}}}` }
+      : {
+          key,
+          placeholder: `{{${index + 1}}}`,
+          description: `Dato no disponible (${key})`,
+          scope: 'body' as const,
+        }
+  })
+}
+
+export function remapTemplateBodyByVariableKey(
+  body: string,
+  fromKeys: WhatsAppTemplateVariableKey[],
+  toKeys: WhatsAppTemplateVariableKey[],
+): string {
+  const oldKeys = new Map(fromKeys.map((key, index) => [String(index + 1), key]))
+  const newIndexes = new Map(toKeys.map((key, index) => [key, String(index + 1)]))
+  return body.replace(/\{\{(\d+)\}\}/g, (placeholder, position: string) => {
+    const key = oldKeys.get(position)
+    const nextPosition = key ? newIndexes.get(key) : undefined
+    return nextPosition ? `{{${nextPosition}}}` : placeholder
+  })
+}
+
 export interface TemplatePreviewPart {
   text: string
   isVariable: boolean
   bold: boolean
+  italic: boolean
+  strikethrough: boolean
+  monospace: boolean
 }
 
 /** Sustituye cada `{{n}}` por un dato de ejemplo o, si el servidor no lo envía, por su descripción. */
@@ -134,45 +157,48 @@ export function buildTemplatePreview(
   const descriptions = new Map(
     variables.map((variable) => [variable.placeholder, variable.sample ?? variable.description]),
   )
-  const parts: TemplatePreviewPart[] = []
+  const parts: { text: string; isVariable: boolean }[] = []
   let cursor = 0
   for (const match of body.matchAll(PLACEHOLDER_PATTERN)) {
-    if (match.index > cursor) {
-      parts.push({ text: body.slice(cursor, match.index), isVariable: false, bold: false })
-    }
+    if (match.index > cursor) parts.push({ text: body.slice(cursor, match.index), isVariable: false })
     const description = descriptions.get(match[0])
-    parts.push(
-      description
-        ? { text: description, isVariable: true, bold: false }
-        : { text: match[0], isVariable: false, bold: false },
-    )
+    parts.push(description ? { text: description, isVariable: true } : { text: match[0], isVariable: false })
     cursor = match.index + match[0].length
   }
-  if (cursor < body.length) parts.push({ text: body.slice(cursor), isVariable: false, bold: false })
+  if (cursor < body.length) parts.push({ text: body.slice(cursor), isVariable: false })
 
+  // Formato de WhatsApp: *negrita*, _cursiva_, ~tachado~ y ```monoespaciado```.
   const tokens = parts.flatMap((part) =>
     part.isVariable
       ? [part]
       : part.text
-          .split(/(\*)/)
+          .split(/(```|[*_~])/)
           .filter(Boolean)
-          .map((text) => ({ text, isVariable: false, bold: false })),
+          .map((text) => ({ text, isVariable: false })),
   )
+  const isMarker = (token: { text: string; isVariable: boolean }, marker: string) =>
+    !token.isVariable && token.text === marker
+  const open = new Set<string>()
   const preview: TemplatePreviewPart[] = []
-  let bold = false
-  for (let index = 0; index < tokens.length; index += 1) {
-    const token = tokens[index]
-    if (!token.isVariable && token.text === '*') {
-      if (bold) {
-        bold = false
-        continue
+  tokens.forEach((token, index) => {
+    for (const marker of ['*', '_', '~', '```']) {
+      if (!isMarker(token, marker)) continue
+      if (open.has(marker)) {
+        open.delete(marker)
+        return
       }
-      if (tokens.slice(index + 1).some((next) => !next.isVariable && next.text === '*')) {
-        bold = true
-        continue
+      if (tokens.slice(index + 1).some((next) => isMarker(next, marker))) {
+        open.add(marker)
+        return
       }
     }
-    preview.push({ ...token, bold })
-  }
+    preview.push({
+      ...token,
+      bold: open.has('*'),
+      italic: open.has('_'),
+      strikethrough: open.has('~'),
+      monospace: open.has('```'),
+    })
+  })
   return preview
 }

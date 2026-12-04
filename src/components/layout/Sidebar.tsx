@@ -99,6 +99,7 @@ export function Sidebar({ collapsed, onToggleSidebar }: SidebarProps) {
             key={item.id}
             to={item.path}
             end={item.path === '/dashboard'}
+            viewTransition
             aria-label={item.accessibleLabel}
             className={({ isActive }) =>
               cn(

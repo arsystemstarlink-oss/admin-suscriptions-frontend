@@ -9,6 +9,7 @@ import type {
   UpdateOrganizationRequest,
   UpdateOrganizationWhatsAppConfigRequest,
   WhatsAppTemplateKey,
+  WhatsAppTemplateVariableKey,
 } from '@/types/api'
 import { toast } from 'sonner'
 import { handleApiError } from '@/lib/error-handler'
@@ -97,49 +98,103 @@ export function useConnectWhatsAppInboundWebhook() {
   })
 }
 
-const TEMPLATE_REVIEW_POLL_MS = 60_000
-
 export function useWhatsAppTemplates(id: string) {
   return useQuery({
     queryKey: qk.organizations.whatsappTemplates(id),
     queryFn: () => organizationsApi.getWhatsAppTemplates(id),
     enabled: Boolean(id),
-    refetchInterval: (query) =>
-      query.state.data?.templates.some((template) => template.request?.status === 'pending')
-        ? TEMPLATE_REVIEW_POLL_MS
-        : false,
   })
 }
 
-export function useSubmitWhatsAppTemplate() {
+export function usePrepareWhatsAppTemplate() {
   const qc = useQueryClient()
 
   return useMutation({
-    mutationFn: ({ id, key, body }: { id: string; key: WhatsAppTemplateKey; body: string }) =>
-      organizationsApi.submitWhatsAppTemplate(id, key, body),
+    mutationFn: ({
+      id,
+      key,
+      name,
+      body,
+      variables,
+    }: {
+      id: string
+      key: WhatsAppTemplateKey
+      name: string
+      body: string
+      variables: WhatsAppTemplateVariableKey[]
+    }) => organizationsApi.prepareWhatsAppTemplate(id, key, name, body, variables),
     onSuccess: (templates, variables) => {
       qc.setQueryData(qk.organizations.whatsappTemplates(variables.id), templates)
-      toast.success('Plantilla enviada a revisión de WhatsApp')
+      toast.success('Plantilla preparada. Cópiala en Meta Business Manager para solicitar su aprobación.')
     },
     onError: (err) => handleApiError(err),
   })
 }
 
-export function useSubmitMissingWhatsAppTemplates() {
+export function usePrepareMissingWhatsAppTemplates() {
   const qc = useQueryClient()
 
   return useMutation({
-    mutationFn: (id: string) => organizationsApi.submitMissingWhatsAppTemplates(id),
-    onSuccess: ({ templates, submitted, failed }, id) => {
+    mutationFn: (id: string) => organizationsApi.prepareMissingWhatsAppTemplates(id),
+    onSuccess: ({ templates, prepared }, id) => {
       qc.setQueryData(qk.organizations.whatsappTemplates(id), { templates })
-      if (submitted.length > 0) {
+      if (prepared.length > 0) {
         toast.success(
-          submitted.length === 1
-            ? '1 plantilla enviada a revisión de WhatsApp'
-            : `${submitted.length} plantillas enviadas a revisión de WhatsApp`,
+          prepared.length === 1
+            ? '1 plantilla preparada para Meta'
+            : `${prepared.length} plantillas preparadas para Meta`,
         )
       }
-      failed.forEach(({ label, message }) => toast.error(`${label}: ${message}`))
+    },
+    onError: (err) => handleApiError(err),
+  })
+}
+
+export function useActivateWhatsAppTemplateSid() {
+  const qc = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({
+      id,
+      key,
+      contentSid,
+    }: {
+      id: string
+      key: WhatsAppTemplateKey
+      contentSid: string
+    }) => organizationsApi.activateWhatsAppTemplateSid(id, key, contentSid),
+    onSuccess: (templates, variables) => {
+      qc.setQueryData(qk.organizations.whatsappTemplates(variables.id), templates)
+      qc.invalidateQueries({ queryKey: qk.organizations.whatsappConfig(variables.id) })
+      toast.success('Content SID registrado y nueva plantilla activada')
+    },
+    onError: (err) => handleApiError(err),
+  })
+}
+
+export function useReviewWhatsAppTemplate() {
+  const qc = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({
+      id,
+      key,
+      status,
+      rejectionReason,
+    }: {
+      id: string
+      key: WhatsAppTemplateKey
+      status: 'approved' | 'rejected'
+      rejectionReason?: string
+    }) => organizationsApi.reviewWhatsAppTemplate(id, key, status, rejectionReason),
+    onSuccess: (templates, variables) => {
+      qc.setQueryData(qk.organizations.whatsappTemplates(variables.id), templates)
+      qc.invalidateQueries({ queryKey: qk.organizations.whatsappConfig(variables.id) })
+      toast.success(
+        variables.status === 'approved'
+          ? 'Plantilla aprobada en Meta y activada en Twilio'
+          : 'Rechazo registrado. La plantilla anterior sigue activa',
+      )
     },
     onError: (err) => handleApiError(err),
   })
@@ -149,7 +204,8 @@ export function useSendWhatsAppTestMessage() {
   const qc = useQueryClient()
 
   return useMutation({
-    mutationFn: ({ id, to }: { id: string; to: string }) => organizationsApi.sendWhatsAppTestMessage(id, to),
+    mutationFn: ({ id, to, templateKey }: { id: string; to: string; templateKey?: WhatsAppTemplateKey }) =>
+      organizationsApi.sendWhatsAppTestMessage(id, to, templateKey),
     onSuccess: (_result, variables) => {
       qc.invalidateQueries({ queryKey: qk.organizations.whatsappFailures(variables.id) })
       // El servidor registra la fecha de la prueba en la configuración.

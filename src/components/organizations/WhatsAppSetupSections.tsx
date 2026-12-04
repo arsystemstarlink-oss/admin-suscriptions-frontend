@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import {
+  ArrowLeft,
+  ArrowDown,
+  ArrowUp,
   AlertTriangle,
   Check,
   CheckCircle2,
@@ -10,6 +13,7 @@ import {
   ClipboardCopy,
   Link2,
   LoaderCircle,
+  Plus,
   RefreshCw,
   Send,
   Smartphone,
@@ -28,14 +32,19 @@ import {
   describeTemplateUsage,
   getTemplateDisplayStatus,
   MAX_TEMPLATE_BODY_LENGTH,
+  PLATFORM_WHATSAPP_ID,
+  getPositionedTemplateVariables,
+  remapTemplateBodyByVariableKey,
   validateTemplateBody,
 } from '@/lib/whatsapp-setup'
 import { ConfirmDialog } from '@/components/design-system'
 import {
+  useActivateWhatsAppTemplateSid,
   useConnectWhatsAppInboundWebhook,
+  usePrepareMissingWhatsAppTemplates,
+  usePrepareWhatsAppTemplate,
+  useReviewWhatsAppTemplate,
   useSendWhatsAppTestMessage,
-  useSubmitMissingWhatsAppTemplates,
-  useSubmitWhatsAppTemplate,
   useWhatsAppConnectionCheck,
   useWhatsAppFailures,
   useWhatsAppTemplates,
@@ -45,7 +54,9 @@ import type {
   OrganizationWhatsAppRules,
   PlatformWhatsAppSummary,
   WhatsAppMode,
+  WhatsAppTemplateKey,
   WhatsAppTemplateState,
+  WhatsAppTemplateVariableKey,
 } from '@/types/api'
 
 type Tone = 'success' | 'warning' | 'destructive' | 'muted'
@@ -55,6 +66,36 @@ const TONE_CLASSES: Record<Tone, string> = {
   warning: 'border-warning/20 bg-warning/10 text-warning',
   destructive: 'border-destructive/20 bg-destructive/10 text-destructive',
   muted: 'border-border bg-surface-muted text-muted-foreground',
+}
+
+const TEMPLATE_GROUPS: {
+  label: string
+  buttonKey: WhatsAppTemplateKey
+  noButtonKey: WhatsAppTemplateKey
+  platformEvent: string
+}[] = [
+  {
+    label: 'Recordatorio de pago',
+    buttonKey: 'reminderV2',
+    noButtonKey: 'reminderV2NoButton',
+    platformEvent: 'Antes del vencimiento, según los días elegidos por cada organización.',
+  },
+  {
+    label: 'Aviso de vencimiento',
+    buttonKey: 'dueDateWarningV2',
+    noButtonKey: 'dueDateWarningV2NoButton',
+    platformEvent: 'El día de vencimiento, si la organización activa este aviso.',
+  },
+  {
+    label: 'Aviso de suspensión',
+    buttonKey: 'suspensionNoticeV2',
+    noButtonKey: 'suspensionNoticeV2NoButton',
+    platformEvent: 'Cuando el servicio pasa a suspendido, si la organización activa este aviso.',
+  },
+]
+
+function createTemplateVersionName(baseName: string): string {
+  return `${baseName}_${Date.now().toString(36)}`
 }
 
 export function Notice({ tone, children }: { tone: Tone; children: React.ReactNode }) {
@@ -76,6 +117,62 @@ export function StepHeading({ title, description }: { title: string; description
   )
 }
 
+export function WhatsAppProtectedTriggersSection() {
+  const triggers = [
+    {
+      title: 'Recordatorio de pago',
+      trigger: 'Suscripción activa con un período pendiente.',
+      timing: 'Se evalúa 3, 5 o 7 días antes del vencimiento.',
+      scope: 'Cada organización puede elegir qué días de anticipación activar.',
+    },
+    {
+      title: 'Aviso de vencimiento',
+      trigger: 'Suscripción activa con un período pendiente.',
+      timing: 'Se evalúa el día exacto de vencimiento.',
+      scope: 'Cada organización puede activar o desactivar este aviso.',
+    },
+    {
+      title: 'Aviso de suspensión',
+      trigger: 'La suscripción cambia de ACTIVA a SUSPENDIDA.',
+      timing: 'Se evalúa inmediatamente después del cambio de estado.',
+      scope: 'Cada organización puede activar o desactivar este aviso.',
+    },
+  ]
+
+  return (
+    <div className="space-y-3">
+      <Notice tone="muted">
+        <strong>Disparadores protegidos.</strong> Editar el texto de una plantilla no cambia cuándo se envía.
+        Las reglas se administran por organización y siguen usando estas categorías fijas.
+      </Notice>
+      <div className="grid gap-3 lg:grid-cols-3">
+        {triggers.map((item) => (
+          <article key={item.title} className="space-y-3 rounded-xl border border-border bg-surface p-4">
+            <div className="flex items-center gap-2">
+              <Zap className="h-4 w-4 shrink-0 text-primary-text" />
+              <h3 className="text-sm font-semibold text-foreground">{item.title}</h3>
+            </div>
+            <dl className="space-y-2 text-xs">
+              <div>
+                <dt className="font-medium text-foreground">Disparador</dt>
+                <dd className="text-muted-foreground">{item.trigger}</dd>
+              </div>
+              <div>
+                <dt className="font-medium text-foreground">Momento</dt>
+                <dd className="text-muted-foreground">{item.timing}</dd>
+              </div>
+              <div>
+                <dt className="font-medium text-foreground">Configuración</dt>
+                <dd className="text-muted-foreground">{item.scope}</dd>
+              </div>
+            </dl>
+          </article>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 /** `loading` no muestra etiqueta: evita anunciar "Pendiente" antes de saberlo. */
 export type SetupStepState = 'done' | 'todo' | 'attention' | 'waiting' | 'optional' | 'loading'
 
@@ -83,7 +180,7 @@ const STEP_STATE_BADGES: Record<Exclude<SetupStepState, 'loading'>, { label: str
   done: { label: 'Listo', tone: 'success' },
   todo: { label: 'Pendiente', tone: 'warning' },
   attention: { label: 'Revisar', tone: 'destructive' },
-  waiting: { label: 'En revisión', tone: 'warning' },
+  waiting: { label: 'Por activar', tone: 'warning' },
   optional: { label: 'Opcional', tone: 'muted' },
 }
 
@@ -191,11 +288,11 @@ export function WhatsAppConnectionStatus({ organizationId }: { organizationId: s
 }
 
 const REQUEST_BADGES = {
-  active: { label: 'Activa', tone: 'success', Icon: CheckCircle2 },
-  pending: { label: 'En revisión', tone: 'warning', Icon: Clock },
-  rejected: { label: 'Rechazada', tone: 'destructive', Icon: XCircle },
-  blocked: { label: 'Pausada por WhatsApp', tone: 'destructive', Icon: AlertTriangle },
-  none: { label: 'Sin solicitar', tone: 'muted', Icon: Clock },
+  active: { label: 'Activa en Twilio', tone: 'success', Icon: CheckCircle2 },
+  pending: { label: 'Borrador preparado', tone: 'warning', Icon: Clock },
+  rejected: { label: 'Rechazada en Meta', tone: 'destructive', Icon: XCircle },
+  blocked: { label: 'Bloqueada', tone: 'destructive', Icon: AlertTriangle },
+  none: { label: 'Sin preparar', tone: 'muted', Icon: Clock },
 } as const
 
 /** El mensaje como lo recibirá el cliente, con cada dato variable resaltado. */
@@ -219,6 +316,7 @@ function MessagePreview({
               className={cn(
                 part.isVariable && 'rounded bg-primary-foreground/20 px-1 font-medium',
                 part.bold && 'font-bold',
+                part.italic && 'italic',
               )}
             >
               {part.text}
@@ -244,42 +342,166 @@ function TemplateCard({
   template,
   organizationId,
   twilioReady,
-  rules,
 }: {
   template: WhatsAppTemplateState
   organizationId: string
   twilioReady: boolean
-  rules: OrganizationWhatsAppRules
 }) {
-  const submit = useSubmitWhatsAppTemplate()
+  const prepare = usePrepareWhatsAppTemplate()
+  const review = useReviewWhatsAppTemplate()
+  const activateSid = useActivateWhatsAppTemplateSid()
   const displayStatus = getTemplateDisplayStatus(template)
   const badge = REQUEST_BADGES[displayStatus]
-  const usage = describeTemplateUsage(template.key, rules)
   const [body, setBody] = useState(template.request?.body ?? template.defaultBody)
+  const [variableKeys, setVariableKeys] = useState<WhatsAppTemplateVariableKey[]>(
+    () => template.request?.variables ?? template.variables.map((variable) => variable.key),
+  )
+  const [variableToAdd, setVariableToAdd] = useState<WhatsAppTemplateVariableKey | ''>('')
+  const [name, setName] = useState(() => createTemplateVersionName(template.defaultName))
   const [editing, setEditing] = useState(false)
+  const [editorStage, setEditorStage] = useState<'content' | 'variables' | 'review'>('content')
+  const [reviewingStatus, setReviewingStatus] = useState<'approved' | 'rejected' | null>(null)
+  const [showSidActivation, setShowSidActivation] = useState(false)
+  const [contentSid, setContentSid] = useState('')
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const textareaId = `whatsapp-template-${organizationId}-${template.key}`
   const errorId = `${textareaId}-error`
 
   const pending = displayStatus === 'pending'
-  const showEditor = !pending && (editing || displayStatus !== 'active')
-  const bodyVariables = template.variables.filter((variable) => variable.scope !== 'button')
-  const validationError = validateTemplateBody(
-    body,
-    template.variables,
-    template.maxBodyLength ?? MAX_TEMPLATE_BODY_LENGTH,
+  const showEditor = !pending && editing
+  const draftVariables = getPositionedTemplateVariables(variableKeys, template.availableVariables)
+  const bodyVariables = draftVariables.filter((variable) => variable.scope !== 'button')
+  const unavailableVariable = variableKeys.find(
+    (key) => !template.availableVariables.some((variable) => variable.key === key),
   )
-  // Solo se conoce el texto activo si se aprobó desde aquí; un Content SID pegado a mano no lo trae.
-  const activeBody =
-    template.request?.status === 'approved' && template.request.contentSid === template.activeContentSid
-      ? template.request.body
-      : null
+  const validationError = unavailableVariable
+    ? `El dato ${unavailableVariable} no está disponible para esta plantilla. Quítalo del contrato.`
+    : validateTemplateBody(body, draftVariables, template.maxBodyLength ?? MAX_TEMPLATE_BODY_LENGTH)
+  const validName = /^[a-z0-9_]{1,512}$/.test(name)
+  const canContinue = validName && !validationError
+  const activeBody = template.activeBody ?? null
+  const pendingVariables = getPositionedTemplateVariables(
+    template.request?.variables ?? template.variables.map((variable) => variable.key),
+    template.availableVariables,
+  )
+  const buttonIndex = template.button ? variableKeys.indexOf(template.button.variable) + 1 : 0
+  const draftButton = template.button
+    ? {
+        title: template.button.title,
+        sampleUrl:
+          template.button.urlTemplate && buttonIndex > 0
+            ? template.button.urlTemplate
+                .replace(/\{\{\d+\}\}/g, `{{${buttonIndex}}}`)
+                .replace(
+                  `{{${buttonIndex}}}`,
+                  template.availableVariables.find((variable) => variable.key === template.button?.variable)
+                    ?.sample ?? '',
+                )
+            : template.button.sampleUrl,
+      }
+    : undefined
 
-  const requestApproval = () => {
-    submit.mutate(
-      { id: organizationId, key: template.key, body },
+  const prepareDraft = () => {
+    prepare.mutate(
+      { id: organizationId, key: template.key, name, body, variables: variableKeys },
       { onSuccess: () => setEditing(false) },
     )
+  }
+
+  const copyDraftForMeta = async () => {
+    const request = template.request
+    if (!request) return
+    const requestVariables = getPositionedTemplateVariables(request.variables, template.availableVariables)
+    const variableLines = requestVariables
+      .map((variable) => `${variable.placeholder}: ${variable.description} (ejemplo: ${variable.sample ?? ''})`)
+      .join('\n')
+    const text = [
+      `Nombre: ${request.name}`,
+      'Idioma: es',
+      'Categoría: UTILITY',
+      'Contenido:',
+      request.body,
+      'Variables:',
+      variableLines,
+      ...(template.button
+        ? [
+            `Botón: ${template.button.title}`,
+            `URL del botón: ${template.button.urlTemplate ?? 'Falta configurar la URL pública del portal.'}`,
+          ]
+        : []),
+    ].join('\n')
+    try {
+      await navigator.clipboard.writeText(text)
+      toast.success('Datos copiados para Meta Business Manager')
+    } catch {
+      toast.error('No se pudo copiar. Selecciona y copia los datos manualmente.')
+    }
+  }
+
+  const confirmReview = () => {
+    if (!reviewingStatus) return
+    review.mutate(
+      { id: organizationId, key: template.key, status: reviewingStatus },
+      { onSuccess: () => setReviewingStatus(null) },
+    )
+  }
+
+  const activateWithSid = () => {
+    activateSid.mutate(
+      { id: organizationId, key: template.key, contentSid },
+      { onSuccess: () => {
+        setContentSid('')
+        setShowSidActivation(false)
+      } },
+    )
+  }
+
+  const startNewVersion = () => {
+    setName(createTemplateVersionName(template.defaultName))
+    const keys =
+      template.request?.status === 'rejected'
+        ? template.request.variables
+        : template.variables.map((variable) => variable.key)
+    setVariableKeys(keys)
+    setBody(
+      template.request?.status === 'rejected'
+        ? template.request.body
+        : template.activeBody ?? template.defaultBody,
+    )
+    setEditorStage('content')
+    setEditing(true)
+  }
+
+  const updateVariableKeys = (nextKeys: WhatsAppTemplateVariableKey[]) => {
+    setBody((currentBody) => remapTemplateBodyByVariableKey(currentBody, variableKeys, nextKeys))
+    setVariableKeys(nextKeys)
+  }
+
+  const addVariable = () => {
+    if (!variableToAdd || variableKeys.includes(variableToAdd)) return
+    const buttonKey = template.button?.variable
+    const bodyKeys = variableKeys.filter((key) => key !== buttonKey)
+    const buttonKeys = buttonKey && variableKeys.includes(buttonKey) ? [buttonKey] : []
+    updateVariableKeys([...bodyKeys, variableToAdd, ...buttonKeys])
+    setVariableToAdd('')
+  }
+
+  const moveVariable = (key: WhatsAppTemplateVariableKey, direction: -1 | 1) => {
+    const bodyKeys = variableKeys.filter((item) => item !== template.button?.variable)
+    const index = bodyKeys.indexOf(key)
+    const nextIndex = index + direction
+    if (index < 0 || nextIndex < 0 || nextIndex >= bodyKeys.length) return
+    const [movingKey] = bodyKeys.splice(index, 1)
+    bodyKeys.splice(nextIndex, 0, movingKey)
+    const buttonKeys =
+      template.button && variableKeys.includes(template.button.variable) ? [template.button.variable] : []
+    updateVariableKeys([...bodyKeys, ...buttonKeys])
+  }
+
+  const removeVariable = (key: WhatsAppTemplateVariableKey) => {
+    const variable = draftVariables.find((item) => item.key === key)
+    if (!variable || variable.scope === 'button' || body.includes(variable.placeholder)) return
+    updateVariableKeys(variableKeys.filter((item) => item !== key))
   }
 
   const insertVariable = (placeholder: string) => {
@@ -303,38 +525,123 @@ function TemplateCard({
             {badge.label}
           </span>
         </div>
-        {usage && <p className="text-xs text-muted-foreground">{usage.when}</p>}
       </div>
 
       {pending && (
         <>
+          <div className="space-y-2 rounded-lg border border-border-subtle bg-surface-muted p-3">
+            <p className="text-sm font-medium text-foreground">Nombre en Meta: {template.request?.name}</p>
+            <p className="text-xs text-muted-foreground">
+              Crea esta plantilla en Meta Business Manager. La app no la envía a aprobación.
+            </p>
+            <Button type="button" size="sm" variant="outline" onClick={copyDraftForMeta}>
+              <ClipboardCopy />
+              Copiar nombre, contenido y variables
+            </Button>
+          </div>
           <MessagePreview
             body={template.request?.body ?? ''}
-            variables={template.variables}
-            caption="Texto enviado a revisión"
+            variables={pendingVariables}
+            caption="Borrador para registrar en Meta"
           />
           <TemplateButtonPreview button={template.button} />
           <p className="text-xs text-muted-foreground">
-            WhatsApp suele responder en minutos, a veces tarda hasta un día. Se activará sola al aprobarse: no
-            tienes que hacer nada más.
+            Cuando Meta indique que está aprobada, confírmalo aquí. Entonces se registrará en Twilio y se activará.
             {template.activeContentSid && ' Mientras tanto se sigue usando la plantilla actual.'}
           </p>
+          {template.activeContentSid && (
+            <details className="rounded-lg border border-border-subtle bg-surface-muted p-3 text-xs">
+              <summary className="cursor-pointer font-medium text-foreground">
+                Contrato activo · {template.activeContentSid}
+              </summary>
+              <ol className="mt-2 list-inside list-decimal space-y-1 text-muted-foreground">
+                {template.variables.map((variable) => (
+                  <li key={variable.key}>
+                    {variable.placeholder} — {variable.description}
+                  </li>
+                ))}
+              </ol>
+              {template.activeContractStored === false && (
+                <p className="mt-2 text-warning">
+                  Contrato heredado del catálogo de la app; el orden real no se ha registrado desde Twilio.
+                </p>
+              )}
+            </details>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              size="sm"
+              disabled={!twilioReady || review.isPending}
+              onClick={() => setReviewingStatus('approved')}
+            >
+              Meta la aprobó; activar
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={!twilioReady || activateSid.isPending}
+              onClick={() => setShowSidActivation((open) => !open)}
+            >
+              Ya tengo el SID aprobado
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={review.isPending}
+              onClick={() => setReviewingStatus('rejected')}
+            >
+              Registrar rechazo
+            </Button>
+          </div>
+          {showSidActivation && (
+            <div className="space-y-2 rounded-lg border border-border-subtle bg-surface p-3">
+              <Label htmlFor={`${textareaId}-sid`}>Content SID aprobado en Twilio</Label>
+              <Input
+                id={`${textareaId}-sid`}
+                value={contentSid}
+                onChange={(event) => setContentSid(event.target.value)}
+                placeholder="HX..."
+                maxLength={34}
+                autoComplete="off"
+              />
+              <p className="text-xs text-muted-foreground">
+                Copia el SID de la plantilla aprobada desde Twilio. Debe empezar por <strong>HX</strong>.
+              </p>
+              <Button
+                type="button"
+                size="sm"
+                disabled={!/^HX[0-9a-fA-F]{32}$/.test(contentSid) || activateSid.isPending}
+                onClick={activateWithSid}
+              >
+                {activateSid.isPending ? <LoaderCircle className="animate-spin" /> : <CheckCircle2 />}
+                Activar SID
+              </Button>
+            </div>
+          )}
+          {!twilioReady && (
+            <p className="text-xs text-muted-foreground">
+              Conecta Twilio antes de activar una plantilla aprobada.
+            </p>
+          )}
         </>
       )}
 
       {displayStatus === 'rejected' && (
         <p className="text-xs text-destructive">
           {template.request?.rejectionReason
-            ? `Motivo de WhatsApp: ${template.request.rejectionReason}`
-            : 'WhatsApp no indicó el motivo.'}{' '}
-          Ajusta el texto y vuelve a solicitarla.
+                ? `Motivo del rechazo en Meta: ${template.request.rejectionReason}`
+                : 'Meta no indicó el motivo del rechazo.'}{' '}
+          Ajusta el texto y prepara otra versión para Meta.
           {template.activeContentSid && ' Mientras tanto se sigue usando la plantilla anterior.'}
         </p>
       )}
 
       {displayStatus === 'blocked' && (
         <p className="text-xs text-destructive">
-          WhatsApp dejó de permitir esta plantilla. Ajusta el texto y solicita una nueva.
+          Esta plantilla ya no está disponible para enviar. Prepara una versión de reemplazo.
         </p>
       )}
 
@@ -350,96 +657,335 @@ function TemplateCard({
               Usa una plantilla creada directamente en Twilio, por eso no mostramos su texto aquí.
             </p>
           )}
+          {template.activeContractStored === false && (
+            <Notice tone="warning">
+              Este Content SID usa un contrato heredado del catálogo y no se puede verificar desde Twilio. Revisa el
+              orden sugerido al preparar una nueva versión.
+            </Notice>
+          )}
           <button
             type="button"
             className="text-xs font-medium text-primary-text underline-offset-2 hover:underline"
-            onClick={() => setEditing(true)}
+            onClick={startNewVersion}
           >
-            Cambiar el texto
+            Preparar nueva versión
           </button>
         </>
       )}
 
+      {!pending && !editing && displayStatus !== 'active' && (
+        <Button type="button" size="sm" variant="outline" onClick={startNewVersion}>
+          {displayStatus === 'none' ? 'Preparar versión para Meta' : 'Preparar nueva versión'}
+        </Button>
+      )}
+
       {showEditor && (
-        <div className="space-y-3">
-          <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <Label htmlFor={textareaId}>Texto del mensaje</Label>
-              {body !== template.defaultBody && (
-                <button
-                  type="button"
-                  className="text-xs font-medium text-primary-text underline-offset-2 hover:underline"
-                  onClick={() => setBody(template.defaultBody)}
+        <div className="space-y-4 rounded-xl border border-border-subtle bg-surface-muted p-4">
+          <ol aria-label="Pasos para preparar la plantilla" className="grid grid-cols-3 gap-2">
+            {[
+              { key: 'content', number: '1', label: 'Contenido' },
+              { key: 'variables', number: '2', label: 'Variables' },
+              { key: 'review', number: '3', label: 'Revisión' },
+            ].map((step) => (
+              <li
+                key={step.key}
+                aria-current={editorStage === step.key ? 'step' : undefined}
+                className={cn(
+                  'rounded-md border px-2 py-2 text-center text-xs',
+                  editorStage === step.key
+                    ? 'border-primary bg-surface text-foreground'
+                    : 'border-border bg-surface-muted text-muted-foreground',
+                )}
+              >
+                <span className="mr-1 font-semibold">{step.number}.</span>
+                {step.label}
+              </li>
+            ))}
+          </ol>
+
+          {editorStage === 'content' && (
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor={`${textareaId}-name`}>Nombre de la plantilla en Meta</Label>
+                <Input
+                  id={`${textareaId}-name`}
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  maxLength={512}
+                  pattern="[a-z0-9_]+"
+                  aria-describedby={`${textareaId}-name-help`}
+                />
+                <p id={`${textareaId}-name-help`} className="text-xs text-muted-foreground">
+                  Letras minúsculas, números y guion bajo; debe ser único en Meta.
+                </p>
+                {!validName && (
+                  <p role="alert" className="text-xs text-destructive">
+                    El nombre solo puede incluir letras minúsculas, números y guion bajo.
+                  </p>
+                )}
+                {displayStatus === 'rejected' && (
+                  <button
+                    type="button"
+                    className="text-xs font-medium text-primary-text underline-offset-2 hover:underline"
+                    onClick={() => setName(`${template.defaultName}_${Date.now().toString(36)}`)}
+                  >
+                    Generar un nombre nuevo
+                  </button>
+                )}
+              </div>
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <Label htmlFor={textareaId}>Texto del mensaje</Label>
+                  {body !== template.defaultBody && (
+                    <button
+                      type="button"
+                      className="text-xs font-medium text-primary-text underline-offset-2 hover:underline"
+                      onClick={() =>
+                        setBody(
+                          remapTemplateBodyByVariableKey(
+                            template.defaultBody,
+                            template.variables.map((variable) => variable.key),
+                            variableKeys,
+                          ),
+                        )
+                      }
+                    >
+                      Restaurar texto sugerido
+                    </button>
+                  )}
+                </div>
+                <textarea
+                  ref={textareaRef}
+                  id={textareaId}
+                  value={body}
+                  onChange={(event) => setBody(event.target.value)}
+                  rows={6}
+                  maxLength={template.maxBodyLength ?? MAX_TEMPLATE_BODY_LENGTH}
+                  aria-invalid={validationError ? true : undefined}
+                  aria-describedby={validationError ? errorId : undefined}
+                  className="w-full resize-y rounded-md border border-input bg-surface px-3 py-2 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:text-sm"
+                />
+                <details className="rounded-lg border border-border bg-surface p-3">
+                  <summary className="cursor-pointer text-sm font-medium text-foreground">
+                    Insertar un dato en el texto
+                  </summary>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {bodyVariables.map((variable) => (
+                      <button
+                        key={variable.key}
+                        type="button"
+                        title={`Insertar ${variable.placeholder} en el cursor`}
+                        onClick={() => insertVariable(variable.placeholder)}
+                        className="inline-flex items-center gap-2 rounded-md border border-border px-2.5 py-1.5 text-left text-xs text-foreground hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        <span className="font-semibold">{variable.placeholder}</span>
+                        <span>{variable.description}</span>
+                      </button>
+                    ))}
+                  </div>
+                </details>
+                <p className="text-xs text-muted-foreground">
+                  Los asteriscos del texto se muestran como negrita en WhatsApp.
+                </p>
+                {validationError && (
+                  <p id={errorId} role="alert" className="text-xs text-destructive">
+                    {validationError}
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+
+          {editorStage === 'variables' && (
+            <div className="space-y-3">
+              <div>
+                <h4 className="text-sm font-semibold text-foreground">Datos y orden para Twilio</h4>
+                <p className="text-xs text-muted-foreground">
+                  El número de cada dato se actualiza también en el texto si cambias el orden.
+                </p>
+              </div>
+              <div className="space-y-2">
+                {draftVariables.map((variable) => {
+                  const bodyIndex = bodyVariables.findIndex((item) => item.key === variable.key)
+                  const isButtonVariable = variable.scope === 'button'
+                  return (
+                    <div
+                      key={variable.key}
+                      className="flex items-center justify-between gap-3 rounded-md border border-border bg-surface px-3 py-2"
+                    >
+                      <span className="min-w-0 text-sm text-foreground">
+                        <span className="mr-2 inline-flex min-w-9 justify-center rounded bg-surface-muted px-1.5 py-0.5 font-semibold">
+                          {variable.placeholder}
+                        </span>
+                        <span>{variable.description}</span>
+                        {variable.sample && (
+                          <span className="mt-0.5 block pl-11 text-xs text-muted-foreground">
+                            Ejemplo: {variable.sample}
+                          </span>
+                        )}
+                        {isButtonVariable && (
+                          <span className="mt-0.5 block pl-11 text-xs text-muted-foreground">
+                            Se usa en la dirección del botón, no en el cuerpo.
+                          </span>
+                        )}
+                      </span>
+                      {!isButtonVariable && (
+                        <span className="flex shrink-0 items-center gap-1">
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            aria-label={`Subir ${variable.description}`}
+                            disabled={bodyIndex <= 0}
+                            onClick={() => moveVariable(variable.key, -1)}
+                          >
+                            <ArrowUp />
+                          </Button>
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            aria-label={`Bajar ${variable.description}`}
+                            disabled={bodyIndex === bodyVariables.length - 1}
+                            onClick={() => moveVariable(variable.key, 1)}
+                          >
+                            <ArrowDown />
+                          </Button>
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            aria-label={`Quitar ${variable.description}`}
+                            disabled={body.includes(variable.placeholder)}
+                            onClick={() => removeVariable(variable.key)}
+                          >
+                            <XCircle />
+                          </Button>
+                        </span>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <select
+                  value={variableToAdd}
+                  onChange={(event) => setVariableToAdd(event.target.value as WhatsAppTemplateVariableKey | '')}
+                  aria-label="Seleccionar dato compatible para añadir"
+                  className="min-h-10 flex-1 rounded-md border border-input bg-surface px-3 text-sm text-foreground"
                 >
-                  Usar el texto sugerido
-                </button>
+                  <option value="">Selecciona un dato compatible</option>
+                  {template.availableVariables
+                    .filter(
+                      (variable) => variable.scope !== 'button' && !variableKeys.includes(variable.key),
+                    )
+                    .map((variable) => (
+                      <option key={variable.key} value={variable.key}>
+                        {variable.description}
+                      </option>
+                    ))}
+                </select>
+                <Button type="button" size="sm" variant="outline" disabled={!variableToAdd} onClick={addVariable}>
+                  <Plus />
+                  Añadir
+                </Button>
+              </div>
+              {validationError && (
+                <p role="alert" className="text-xs text-destructive">
+                  {validationError} Corrige el contrato o vuelve a Contenido para ajustar el texto.
+                </p>
               )}
             </div>
-            <textarea
-              ref={textareaRef}
-              id={textareaId}
-              value={body}
-              onChange={(event) => setBody(event.target.value)}
-              rows={4}
-              maxLength={template.maxBodyLength ?? MAX_TEMPLATE_BODY_LENGTH}
-              aria-invalid={validationError ? true : undefined}
-              aria-describedby={validationError ? errorId : undefined}
-              className="w-full resize-y rounded-md border border-input bg-surface-muted px-3 py-2 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:text-sm"
-            />
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs text-muted-foreground">Insertar dato:</span>
-              {bodyVariables.map((variable) => (
-                <button
-                  key={variable.placeholder}
-                  type="button"
-                  title={`Inserta ${variable.placeholder}`}
-                  onClick={() => insertVariable(variable.placeholder)}
-                  className="rounded-full border border-border bg-surface px-2.5 py-1 text-xs text-foreground hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  {variable.placeholder} {variable.description}
-                </button>
-              ))}
+          )}
+
+          {editorStage === 'review' && (
+            <div className="space-y-4">
+              <div className="rounded-lg border border-border bg-surface p-3">
+                <p className="text-xs text-muted-foreground">Nombre en Meta</p>
+                <p className="text-sm font-medium text-foreground">{name}</p>
+                <p className="mt-3 text-xs text-muted-foreground">Contrato de esta versión</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {draftVariables.map((variable) => (
+                    <span
+                      key={variable.key}
+                      className="rounded-md border border-border-subtle bg-surface-muted px-2 py-1 text-xs text-foreground"
+                    >
+                      <strong>{variable.placeholder}</strong> {variable.description}
+                    </span>
+                  ))}
+                </div>
+              </div>
+              <MessagePreview
+                body={body}
+                variables={draftVariables}
+                caption="Vista previa del mensaje para el cliente"
+              />
+              <TemplateButtonPreview button={draftButton} />
+              {template.activeContentSid && (
+                <p className="text-xs text-muted-foreground">
+                  La versión activa seguirá enviándose hasta que Meta apruebe esta plantilla y se registre en Twilio.
+                </p>
+              )}
+              {validationError && (
+                <p role="alert" className="text-xs text-destructive">
+                  {validationError}
+                </p>
+              )}
             </div>
-            <p className="text-xs text-muted-foreground">
-              Los códigos como {bodyVariables[0]?.placeholder ?? '{{1}}'} se reemplazan por el dato real de cada
-              cliente. Este mensaje debe incluirlos todos.
-            </p>
-            <p className="text-xs text-muted-foreground">
-              WhatsApp muestra *texto* en negrita; la vista previa oculta esos asteriscos. El carácter | sí se envía
-              como texto.
-            </p>
-            {validationError && (
-              <p id={errorId} role="alert" className="text-xs text-destructive">
-                {validationError}
-              </p>
-            )}
-          </div>
+          )}
 
-          <MessagePreview
-            body={body}
-            variables={template.variables}
-            caption="Así lo recibirá tu cliente (los datos resaltados son de ejemplo)"
-          />
-          <TemplateButtonPreview button={template.button} />
-
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              size="sm"
-              onClick={requestApproval}
-              disabled={!twilioReady || submit.isPending || Boolean(validationError)}
-            >
-              {submit.isPending && <LoaderCircle className="animate-spin" />}
-              {submit.isPending ? 'Enviando...' : 'Enviar a aprobación'}
-            </Button>
-            {editing && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+            <div className="flex gap-2">
               <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(false)}>
                 Cancelar
+              </Button>
+              {editorStage !== 'content' && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setEditorStage(editorStage === 'review' ? 'variables' : 'content')}
+                >
+                  Atrás
+                </Button>
+              )}
+            </div>
+            {editorStage === 'content' && (
+              <Button type="button" size="sm" onClick={() => setEditorStage('variables')}>
+                Siguiente: variables
+              </Button>
+            )}
+            {editorStage === 'variables' && (
+              <Button type="button" size="sm" disabled={!canContinue} onClick={() => setEditorStage('review')}>
+                Siguiente: revisar
+              </Button>
+            )}
+            {editorStage === 'review' && (
+              <Button type="button" size="sm" onClick={prepareDraft} disabled={prepare.isPending || !canContinue}>
+                {prepare.isPending && <LoaderCircle className="animate-spin" />}
+                {prepare.isPending ? 'Guardando...' : 'Preparar borrador para Meta'}
               </Button>
             )}
           </div>
         </div>
       )}
+      <ConfirmDialog
+        open={reviewingStatus !== null}
+        onOpenChange={(open) => {
+          if (!open) setReviewingStatus(null)
+        }}
+        title={reviewingStatus === 'approved' ? '¿Meta aprobó esta plantilla?' : '¿Registrar rechazo de Meta?'}
+        description={
+          reviewingStatus === 'approved'
+            ? 'Confirma solo después de ver la aprobación en Meta Business Manager. La app registrará el contenido en Twilio y lo activará; la versión anterior dejará de usarse.'
+            : 'La versión anterior seguirá activa. Podrás corregir el borrador y preparar otra versión.'
+        }
+        confirmLabel={reviewingStatus === 'approved' ? 'Registrar en Twilio y activar' : 'Registrar rechazo'}
+        pendingLabel="Guardando..."
+        destructive={reviewingStatus === 'rejected'}
+        isPending={review.isPending}
+        onConfirm={confirmReview}
+      />
     </div>
   )
 }
@@ -455,9 +1001,14 @@ export function WhatsAppTemplatesStep({
 }) {
   const queryClient = useQueryClient()
   const templates = useWhatsAppTemplates(organizationId)
-  const submitMissing = useSubmitMissingWhatsAppTemplates()
+  const prepareMissing = usePrepareMissingWhatsAppTemplates()
+  const isPlatformAccount = organizationId === PLATFORM_WHATSAPP_ID
   const missingCount =
     templates.data?.templates.filter((template) => getTemplateDisplayStatus(template) === 'none').length ?? 0
+  const [selectedGroupKey, setSelectedGroupKey] = useState<WhatsAppTemplateKey | null>(null)
+  const [selectedTemplateKey, setSelectedTemplateKey] = useState<WhatsAppTemplateKey | null>(null)
+  const selectedGroup = TEMPLATE_GROUPS.find((group) => group.buttonKey === selectedGroupKey)
+  const selectedTemplate = templates.data?.templates.find((template) => template.key === selectedTemplateKey)
 
   // Una plantilla aprobada cambia los requisitos que muestra el resumen de arriba.
   const activeSignature = templates.data?.templates.map((template) => template.activeContentSid).join('|')
@@ -471,18 +1022,6 @@ export function WhatsAppTemplatesStep({
 
   return (
     <div className="space-y-3">
-      <p className="text-sm text-muted-foreground">
-        WhatsApp solo deja escribirle primero a un cliente con un mensaje que haya aprobado antes: una plantilla.
-        Hay una por cada tipo de aviso. Puedes usar el texto sugerido o adaptarlo; la app lo envía a revisión y lo
-        activa sola.
-      </p>
-      <Notice tone="muted">
-        Cada aviso tiene dos variantes: con el botón «Ver mi cuenta» (cliente con DNI) y sin botón
-        (cliente sin DNI). Las nuevas versiones incluyen negocio, plan, monto y fecha.
-      </Notice>
-      {!twilioReady && (
-        <Notice tone="muted">Completa primero el paso 1 para poder enviar los mensajes a aprobación.</Notice>
-      )}
       {templates.isLoading && (
         <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
           <LoaderCircle className="h-4 w-4 animate-spin" />
@@ -497,32 +1036,163 @@ export function WhatsAppTemplatesStep({
           </Button>
         </div>
       )}
-      {twilioReady && missingCount > 1 && (
-        <div className="flex flex-col gap-2 rounded-xl border border-border-subtle bg-surface-muted p-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm text-foreground">
-            ¿No quieres cambiar nada? Envía las {missingCount} con el texto sugerido.
-          </p>
-          <Button
-            type="button"
-            size="sm"
-            className="shrink-0"
-            disabled={submitMissing.isPending}
-            onClick={() => submitMissing.mutate(organizationId)}
-          >
-            {submitMissing.isPending && <LoaderCircle className="animate-spin" />}
-            {submitMissing.isPending ? 'Enviando...' : `Enviar las ${missingCount} a aprobación`}
+      {templates.data?.templates && selectedTemplate && selectedGroup ? (
+        <div className="space-y-3">
+          <Button type="button" variant="ghost" className="px-0" onClick={() => setSelectedTemplateKey(null)}>
+            <ArrowLeft className="h-4 w-4" />
+            Volver a las variantes
           </Button>
+          <TemplateCard
+            template={selectedTemplate}
+            organizationId={organizationId}
+            twilioReady={twilioReady}
+          />
         </div>
-      )}
-      {templates.data?.templates.map((template) => (
-        <TemplateCard
-          key={template.key}
-          template={template}
-          organizationId={organizationId}
-          twilioReady={twilioReady}
-          rules={rules}
-        />
-      ))}
+      ) : templates.data?.templates && selectedGroup ? (
+        <div className="space-y-3">
+          <Button type="button" variant="ghost" className="px-0" onClick={() => setSelectedGroupKey(null)}>
+            <ArrowLeft className="h-4 w-4" />
+            Todos los avisos
+          </Button>
+          <div>
+            <h3 className="text-base font-semibold text-foreground">{selectedGroup.label}</h3>
+            <p className="text-sm text-muted-foreground">
+              {isPlatformAccount
+                ? `${selectedGroup.platformEvent} Cada organización configura cuándo activar este aviso.`
+                : `Regla de esta organización: ${describeTemplateUsage(selectedGroup.buttonKey, rules)?.when ?? selectedGroup.platformEvent}`}
+            </p>
+            <p className="mt-1 text-sm text-muted-foreground">Elige qué versión quieres administrar.</p>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {templates.data.templates
+              .filter(
+                (template) =>
+                  template.key === selectedGroup.buttonKey || template.key === selectedGroup.noButtonKey,
+              )
+              .map((template) => {
+                const status = getTemplateDisplayStatus(template)
+                const badge = REQUEST_BADGES[status]
+                const hasOlderActive = Boolean(template.activeContentSid && status !== 'active')
+                return (
+                  <div key={template.key} className="space-y-3 rounded-xl border border-border bg-surface p-4">
+                    <div className="space-y-1">
+                      <h4 className="text-sm font-semibold text-foreground">{template.label}</h4>
+                      <span
+                        className={cn(
+                          'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs',
+                          TONE_CLASSES[badge.tone],
+                        )}
+                      >
+                        <badge.Icon className="h-3 w-3" />
+                        {badge.label}
+                      </span>
+                    </div>
+                    {hasOlderActive && (
+                      <p className="text-xs text-muted-foreground">La versión activa anterior sigue en uso.</p>
+                    )}
+                    <Button type="button" size="sm" onClick={() => setSelectedTemplateKey(template.key)}>
+                      {status === 'none' ? 'Crear plantilla' : 'Abrir plantilla'}
+                    </Button>
+                  </div>
+                )
+              })}
+          </div>
+        </div>
+      ) : templates.data?.templates ? (
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h3 className="text-base font-semibold text-foreground">
+                {isPlatformAccount ? 'Plantillas predeterminadas' : 'Plantillas de esta organización'}
+              </h3>
+              <p className="text-sm text-muted-foreground">
+                Las reglas deciden cuándo enviar; aquí solo administras el contenido.
+              </p>
+            </div>
+            {!twilioReady && (
+              <span className="text-xs text-warning">Twilio debe estar conectado para activar una plantilla.</span>
+            )}
+          </div>
+          <details className="rounded-lg border border-border-subtle bg-surface-muted p-3">
+            <summary className="cursor-pointer text-sm font-medium text-foreground">
+              Cómo preparar y activar una versión
+            </summary>
+            <ol className="mt-2 list-inside list-decimal space-y-1 text-sm text-muted-foreground">
+              <li>Elige un aviso y una variante; edita el texto sin quitar sus variables requeridas.</li>
+              <li>
+                Prepara y copia los datos. Después, crea la plantilla y envíala a revisión en Meta Business Manager.{' '}
+                <a
+                  href="https://business.facebook.com/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-medium text-primary-text underline-offset-2 hover:underline"
+                >
+                  Abrir Meta Business Manager
+                </a>
+              </li>
+              <li>Cuando Meta la apruebe, confirma aquí para activarla en Twilio. La versión anterior sigue vigente hasta entonces.</li>
+            </ol>
+          </details>
+          {missingCount > 1 && (
+            <details className="rounded-lg border border-border-subtle bg-surface-muted p-3">
+              <summary className="cursor-pointer text-sm font-medium text-foreground">
+                Preparar varias plantillas de una vez
+              </summary>
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+                <p className="text-sm text-muted-foreground">
+                  Guarda {missingCount} borradores con el texto sugerido. Después debes crear cada plantilla en Meta.
+                </p>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={prepareMissing.isPending}
+                  onClick={() => prepareMissing.mutate(organizationId)}
+                >
+                  {prepareMissing.isPending ? 'Preparando...' : `Preparar ${missingCount} borradores`}
+                </Button>
+              </div>
+            </details>
+          )}
+          {TEMPLATE_GROUPS.map((group) => {
+            const groupTemplates = templates.data.templates.filter(
+              (template) => template.key === group.buttonKey || template.key === group.noButtonKey,
+            )
+            const activeCount = groupTemplates.filter((template) => template.activeContentSid).length
+            const pendingCount = groupTemplates.filter(
+              (template) => getTemplateDisplayStatus(template) === 'pending',
+            ).length
+            const usage = describeTemplateUsage(group.buttonKey, rules)
+            const groupDescription = isPlatformAccount
+              ? `${group.platformEvent} El calendario se configura por organización.`
+              : usage?.when ?? group.platformEvent
+
+            return (
+              <div key={group.buttonKey} className="rounded-xl border border-border bg-surface p-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <h4 className="text-sm font-semibold text-foreground">{group.label}</h4>
+                    <p className="mt-1 text-xs text-muted-foreground">{groupDescription}</p>
+                  </div>
+                  <div className="text-right text-xs text-muted-foreground">
+                    <span>{activeCount}/{groupTemplates.length} activas</span>
+                    {pendingCount > 0 && <span className="block text-warning">{pendingCount} borradores</span>}
+                  </div>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="mt-3"
+                  onClick={() => setSelectedGroupKey(group.buttonKey)}
+                >
+                  Elegir variante
+                </Button>
+              </div>
+            )
+          })}
+        </div>
+      ) : null}
     </div>
   )
 }
@@ -632,7 +1302,7 @@ export function WhatsAppWebhooksStep({
 export function WhatsAppTestStep({
   organizationId,
   disabled,
-  disabledReason = 'Disponible cuando WhatsApp apruebe al menos una plantilla.',
+  disabledReason = 'Disponible cuando haya al menos una plantilla aprobada en Meta y activa en Twilio.',
 }: {
   organizationId: string
   disabled: boolean
@@ -855,30 +1525,66 @@ export function WhatsAppPlatformTemplates({
     <div className="space-y-3">
       <StepHeading
         title="Plantillas de la plataforma"
-        description="Estos mensajes ya están aprobados por WhatsApp y se usan cuando eliges enviar desde el número de la plataforma."
+        description="Consulta los mensajes disponibles para las organizaciones que usan el número de la plataforma. La aprobación ocurre en Meta; la app usa las plantillas con SID activo en Twilio."
       />
-      {platform.templates.map((template) => (
-        <div key={template.key} className="space-y-2 rounded-xl border border-border bg-surface p-3">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-sm font-medium text-foreground">{template.label}</span>
-              {!template.contentSid && (
-                <span className={cn('inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs', TONE_CLASSES.warning)}>
-                  <Clock className="h-3 w-3" />
-                  Aún no disponible
-                </span>
-              )}
+      {TEMPLATE_GROUPS.map((group) => {
+        const groupTemplates = platform.templates.filter(
+          (template) => template.key === group.buttonKey || template.key === group.noButtonKey,
+        )
+        const activeCount = groupTemplates.filter((template) => template.contentSid).length
+        const usage = describeTemplateUsage(group.buttonKey, rules)
+
+        return (
+          <details key={group.buttonKey} className="rounded-xl border border-border bg-surface">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-3 [&::-webkit-details-marker]:hidden">
+              <span className="min-w-0">
+                <span className="block text-sm font-medium text-foreground">{group.label}</span>
+                <span className="block text-xs text-muted-foreground">{usage?.when ?? group.platformEvent}</span>
+              </span>
+              <span className="shrink-0 text-xs text-muted-foreground">
+                {activeCount}/{groupTemplates.length} activas
+              </span>
+            </summary>
+            <div className="space-y-3 border-t border-border p-3">
+              {groupTemplates.map((template) => (
+                <div key={template.key} className="space-y-2 rounded-lg border border-border-subtle p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-sm font-medium text-foreground">{template.label}</span>
+                    <span
+                      className={cn(
+                        'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs',
+                        TONE_CLASSES[template.contentSid ? 'success' : 'muted'],
+                      )}
+                    >
+                      {template.contentSid ? 'Activa en Twilio' : 'Sin SID activo en Twilio'}
+                    </span>
+                  </div>
+                  {template.body ? (
+                    <MessagePreview
+                      body={template.body}
+                      variables={template.variables}
+                      caption="Vista previa del mensaje"
+                    />
+                  ) : (
+                    <p className="text-xs text-muted-foreground">
+                      El texto de este Content SID no se registró en la app; la vista previa no está disponible.
+                    </p>
+                  )}
+                  {template.contentSid && template.activeContractStored === false && (
+                    <Notice tone="warning">
+                      El orden mostrado es una compatibilidad heredada y no está confirmado contra el Content SID.
+                    </Notice>
+                  )}
+                  <TemplateButtonPreview button={template.button} />
+                </div>
+              ))}
+              <p className="text-xs text-muted-foreground">
+                Esta vista es informativa. La regla y su horario se configuran por organización.
+              </p>
             </div>
-            <p className="text-xs text-muted-foreground">{describeTemplateUsage(template.key, rules)?.when}</p>
-          </div>
-          <MessagePreview
-            body={template.body}
-            variables={template.variables}
-            caption="Así lo recibe tu cliente (los datos resaltados son de ejemplo)"
-          />
-          <TemplateButtonPreview button={template.button} />
-        </div>
-      ))}
+          </details>
+        )
+      })}
     </div>
   )
 }

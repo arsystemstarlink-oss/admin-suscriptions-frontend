@@ -279,6 +279,10 @@ export function SubscriptionFormPage() {
         backLabel="Volver a suscripciones"
         backTo={returnTo}
         className="mb-4"
+        breadcrumbs={[
+          { label: 'Suscripciones', to: '/subscriptions' },
+          { label: 'Nueva suscripción', to: location.pathname },
+        ]}
         title={
           <div>
             <h1 className="text-xl font-bold tracking-tight text-foreground">Nueva suscripción</h1>

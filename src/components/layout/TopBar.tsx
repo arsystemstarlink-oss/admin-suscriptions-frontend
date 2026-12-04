@@ -10,6 +10,7 @@ import {
 import { Building2 } from 'lucide-react'
 import { ExchangeRateBadge } from '@/components/exchange/ExchangeRateBadge'
 import type { Organization } from '@/types/api'
+import { toast } from 'sonner'
 
 interface TopBarProps {
   isSuperAdmin?: boolean
@@ -37,6 +38,16 @@ export function TopBar({
     selectedOrganizationId && organizations?.some((org) => org.id === selectedOrganizationId)
       ? selectedOrganizationId
       : NO_ORGANIZATION_VALUE
+  const handleOrganizationChange = (value: string) => {
+    if (value === NO_ORGANIZATION_VALUE) {
+      onOrganizationChange?.(null)
+      toast.info('Vista sin organización seleccionada')
+      return
+    }
+    onOrganizationChange?.(value)
+    const organization = organizations?.find((item) => item.id === value)
+    toast.success(`Organización activa: ${organization?.name ?? 'seleccionada'}`)
+  }
 
   return (
     <header className="h-16 border-b border-border-subtle flex items-center justify-between px-4 md:px-6 bg-header text-header-foreground">
@@ -50,7 +61,7 @@ export function TopBar({
         {isSuperAdmin && (
           <Select
             value={effectiveValue}
-            onValueChange={(value) => onOrganizationChange?.(value === NO_ORGANIZATION_VALUE ? null : value)}
+            onValueChange={handleOrganizationChange}
           >
             <SelectTrigger
               aria-label="Organización activa"

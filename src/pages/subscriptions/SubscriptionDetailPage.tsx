@@ -189,6 +189,10 @@ export function SubscriptionDetailPage() {
       <DetailNav
         backLabel="Volver a suscripciones"
         backTo="/subscriptions"
+        breadcrumbs={[
+          { label: 'Suscripciones', to: '/subscriptions' },
+          { label: subscription.accountNumber || subscription.kitNumber, to: location.pathname },
+        ]}
         actions={
           <>
             <Button variant="outline" size="icon" asChild className="rounded-full bg-surface text-surface-foreground border-border shadow-sm">

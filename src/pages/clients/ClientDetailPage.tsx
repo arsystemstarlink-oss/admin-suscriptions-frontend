@@ -231,6 +231,11 @@ export function ClientDetailPage() {
         className="mb-2"
         backLabel="Volver a clientes"
         backTo="/subscriptions/clients"
+        breadcrumbs={[
+          { label: 'Suscripciones', to: '/subscriptions' },
+          { label: 'Clientes', to: '/subscriptions/clients' },
+          { label: getClientFullName(client), to: location.pathname },
+        ]}
         actions={
           <>
             <Button

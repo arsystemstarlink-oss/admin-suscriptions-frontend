@@ -504,7 +504,12 @@ export const BUSINESS_ERROR_HANDLERS: Record<ErrorCode, ErrorHandler> = {
   WHATSAPP_TEMPLATE_PENDING: {
     type: 'toast',
     variant: 'warning',
-    message: 'Esta plantilla ya está en revisión.',
+    message: 'Ya hay una versión pendiente de revisión en Meta.',
+  },
+  WHATSAPP_TEMPLATE_NOT_PENDING: {
+    type: 'toast',
+    variant: 'warning',
+    message: 'No hay una versión pendiente de revisión para actualizar.',
   },
   WHATSAPP_PLATFORM_CONFLICT: {
     type: 'toast',

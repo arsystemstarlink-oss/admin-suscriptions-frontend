@@ -148,6 +148,11 @@ export function SubscriptionEditPage() {
         backLabel="Volver a la suscripción"
         backTo={`/subscriptions/${id}`}
         backState={{ from: returnTo }}
+        breadcrumbs={[
+          { label: 'Suscripciones', to: '/subscriptions' },
+          { label: subscription?.kitNumber || 'Suscripción', to: `/subscriptions/${id}` },
+          { label: 'Editar', to: location.pathname },
+        ]}
         title={
           <div>
             <h1 className="text-xl font-bold tracking-tight text-foreground">Editar suscripción</h1>

@@ -3,6 +3,13 @@ import { ArrowLeft } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { cn } from '@/lib/utils'
 import { getNavigationBackLabel, getNavigationStatePath } from '@/lib/navigation'
+import { ChevronRight } from 'lucide-react'
+import { Link } from 'react-router-dom'
+
+export interface DetailBreadcrumb {
+  label: string
+  to: string
+}
 
 interface DetailNavProps {
   backTo?: string
@@ -11,6 +18,7 @@ interface DetailNavProps {
   title?: ReactNode
   actions?: ReactNode
   className?: string
+  breadcrumbs?: DetailBreadcrumb[]
 }
 
 export function DetailNav({
@@ -20,6 +28,7 @@ export function DetailNav({
   title,
   actions,
   className,
+  breadcrumbs,
 }: DetailNavProps) {
   const navigate = useNavigate()
   const location = useLocation()
@@ -29,6 +38,17 @@ export function DetailNav({
   const resolvedBackLabel = getNavigationBackLabel(backTarget, backLabel)
 
   const handleBack = () => {
+    if (location.key !== 'default') {
+      if (typeof document.startViewTransition === 'function') {
+        document.startViewTransition(() => new Promise<void>((resolve) => {
+          navigate(-1)
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+        }))
+      } else {
+        navigate(-1)
+      }
+      return
+    }
     navigate(backTarget, { replace: true, state: backState })
   }
 
@@ -45,7 +65,33 @@ export function DetailNav({
           <ArrowLeft className="h-5 w-5 shrink-0" />
           <span className="min-w-0 truncate">{resolvedBackLabel}</span>
         </button>
-        {title && <div className="min-w-0">{title}</div>}
+        <div className="min-w-0">
+          {breadcrumbs && breadcrumbs.length > 0 && (
+            <nav aria-label="Ruta de navegación" className="mb-1 hidden sm:block">
+              <ol className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
+                {breadcrumbs.map((breadcrumb, index) => (
+                  <li key={breadcrumb.to} className="flex min-w-0 items-center gap-1">
+                    {index > 0 && <ChevronRight className="h-3 w-3 shrink-0" aria-hidden="true" />}
+                    {index === breadcrumbs.length - 1 ? (
+                      <span className="truncate text-foreground font-medium" aria-current="page">
+                        {breadcrumb.label}
+                      </span>
+                    ) : (
+                      <Link
+                        to={breadcrumb.to}
+                        viewTransition
+                        className="truncate hover:text-foreground hover:underline underline-offset-4"
+                      >
+                        {breadcrumb.label}
+                      </Link>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            </nav>
+          )}
+          {title && <div className="min-w-0">{title}</div>}
+        </div>
       </div>
       {actions && <div className="flex shrink-0 items-center gap-3">{actions}</div>}
     </div>

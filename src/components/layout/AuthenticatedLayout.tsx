@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from 'react'
-import { Navigate, Outlet, useLocation } from 'react-router-dom'
+import { Navigate, Outlet, useLocation, useNavigationType } from 'react-router-dom'
 import { Sidebar } from './Sidebar'
 import { TopBar } from './TopBar'
 import { QuickPayModal } from '@/components/payment/QuickPayModal'
@@ -24,11 +24,17 @@ function getInitialCollapsed(): boolean {
 
 export function AuthenticatedLayout() {
   const location = useLocation()
+  const navigationType = useNavigationType()
   const mainRef = useRef<HTMLElement>(null)
   const [collapsed, setCollapsed] = useState<boolean>(getInitialCollapsed)
   const [isMobile, setIsMobile] = useState(() => window.innerWidth < 768)
   useScrollRestoration(mainRef)
   useAppBadge()
+
+  useEffect(() => {
+    document.documentElement.dataset.navigationDirection =
+      navigationType === 'POP' ? 'back' : 'forward'
+  }, [navigationType, location.key])
 
   const isSuperAdmin = useIsSuperAdmin()
   const user = useAuthStore((state) => state.user)
@@ -148,8 +154,12 @@ export function AuthenticatedLayout() {
             isChatsPage ? 'flex min-h-0 flex-col overflow-hidden' : 'overflow-auto'
           )}
         >
-          <LayoutBanners />
-          <Outlet />
+          <div
+            className={cn(isChatsPage && 'flex-1 min-h-0')}
+          >
+            <LayoutBanners />
+            <Outlet />
+          </div>
         </main>
       </div>
       <QuickPayModal />

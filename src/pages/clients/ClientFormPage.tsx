@@ -198,6 +198,11 @@ export function ClientFormPage() {
         backState={isEdit ? { from: returnTo } : undefined}
         backLabel={isEdit ? 'Volver al cliente' : 'Volver a clientes'}
         className="mb-4"
+        breadcrumbs={[
+          { label: 'Suscripciones', to: '/subscriptions' },
+          { label: 'Clientes', to: '/subscriptions/clients' },
+          { label: isEdit ? 'Editar cliente' : 'Nuevo cliente', to: location.pathname },
+        ]}
         title={
           <div>
             <h1 className="text-xl font-bold tracking-tight text-foreground">

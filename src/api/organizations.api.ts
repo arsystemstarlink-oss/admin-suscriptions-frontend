@@ -4,10 +4,11 @@ import type {
   OnboardOrganizationRequest,
   OnboardOrganizationResponse,
   OrganizationWhatsAppConfig,
-  SubmitMissingWhatsAppTemplatesResponse,
+  PrepareMissingWhatsAppTemplatesResponse,
   WhatsAppConnectionCheck,
   WhatsAppFailureGroup,
   WhatsAppTemplateKey,
+  WhatsAppTemplateVariableKey,
   WhatsAppTemplatesResponse,
   OrganizationListFilter,
   SlugAvailabilityResponse,
@@ -109,32 +110,64 @@ export const organizationsApi = {
     return response.data
   },
 
-  submitWhatsAppTemplate: async (
+  prepareWhatsAppTemplate: async (
     organizationId: string,
     key: WhatsAppTemplateKey,
+    name: string,
     body: string,
+    variables: WhatsAppTemplateVariableKey[],
   ): Promise<WhatsAppTemplatesResponse> => {
     const response = await api.post<WhatsAppTemplatesResponse>(
-      `/whatsapp/config/templates/${key}/submit`,
-      { body },
+      `/whatsapp/config/templates/${key}/prepare`,
+      { name, body, variables },
       { params: { organizationId } },
     )
     return response.data
   },
 
-  submitMissingWhatsAppTemplates: async (
+  prepareMissingWhatsAppTemplates: async (
     organizationId: string,
-  ): Promise<SubmitMissingWhatsAppTemplatesResponse> => {
-    const response = await api.post<SubmitMissingWhatsAppTemplatesResponse>(
-      '/whatsapp/config/templates/submit-missing',
+  ): Promise<PrepareMissingWhatsAppTemplatesResponse> => {
+    const response = await api.post<PrepareMissingWhatsAppTemplatesResponse>(
+      '/whatsapp/config/templates/prepare-missing',
       undefined,
       { params: { organizationId } },
     )
     return response.data
   },
 
-  sendWhatsAppTestMessage: async (organizationId: string, to: string): Promise<void> => {
-    await api.post('/whatsapp/config/test-message', { to }, { params: { organizationId } })
+  reviewWhatsAppTemplate: async (
+    organizationId: string,
+    key: WhatsAppTemplateKey,
+    status: 'approved' | 'rejected',
+    rejectionReason?: string,
+  ): Promise<WhatsAppTemplatesResponse> => {
+    const response = await api.post<WhatsAppTemplatesResponse>(
+      `/whatsapp/config/templates/${key}/review`,
+      { status, rejectionReason },
+      { params: { organizationId } },
+    )
+    return response.data
+  },
+  activateWhatsAppTemplateSid: async (
+    organizationId: string,
+    key: WhatsAppTemplateKey,
+    contentSid: string,
+  ): Promise<WhatsAppTemplatesResponse> => {
+    const response = await api.post<WhatsAppTemplatesResponse>(
+      `/whatsapp/config/templates/${key}/activate-sid`,
+      { contentSid },
+      { params: { organizationId } },
+    )
+    return response.data
+  },
+
+  sendWhatsAppTestMessage: async (
+    organizationId: string,
+    to: string,
+    templateKey?: WhatsAppTemplateKey,
+  ): Promise<void> => {
+    await api.post('/whatsapp/config/test-message', { to, templateKey }, { params: { organizationId } })
   },
 
   getWhatsAppFailures: async (organizationId: string): Promise<{ failures: WhatsAppFailureGroup[] }> => {

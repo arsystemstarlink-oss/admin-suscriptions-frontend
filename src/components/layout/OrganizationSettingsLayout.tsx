@@ -25,18 +25,22 @@ export function OrganizationSettingsLayout() {
 
   return (
     <div className="space-y-3 sm:space-y-4">
-      <nav aria-label="Secciones de la organización" className="flex gap-2 overflow-x-auto no-scrollbar touch-pan-x">
+      <nav
+        aria-label="Secciones de la organización"
+        className="flex w-full gap-1 overflow-x-auto rounded-xl border border-border bg-surface p-1 no-scrollbar touch-pan-x"
+      >
         {sections.map((section) => (
           <NavLink
             key={section.to}
             to={section.to}
             end={section.end}
+            viewTransition
             className={({ isActive }) =>
               cn(
-                'inline-flex min-h-10 shrink-0 items-center whitespace-nowrap rounded-full px-4 text-sm font-medium transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                'inline-flex min-h-10 flex-1 shrink-0 items-center justify-center whitespace-nowrap rounded-lg px-4 text-sm font-medium transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 isActive
-                  ? 'bg-primary text-primary-foreground'
-                  : 'border border-border bg-surface text-muted-foreground hover:bg-surface-hover',
+                  ? 'border border-border-strong bg-surface-active text-foreground shadow-sm'
+                  : 'border border-transparent bg-transparent text-muted-foreground hover:bg-surface-hover',
               )
             }
           >

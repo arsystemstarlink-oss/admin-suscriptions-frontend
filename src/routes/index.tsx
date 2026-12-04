@@ -304,6 +304,17 @@ export const router = createBrowserRouter(
                   </Suspense>
                 ),
               },
+              {
+                path: 'admins',
+                handle: { title: 'Administradores' },
+                element: (
+                  <RoleGuard allowedRoles={['admin']}>
+                    <Suspense fallback={<PageLoader />}>
+                      <AdminsPage />
+                    </Suspense>
+                  </RoleGuard>
+                ),
+              },
             ],
           },
           // Direcciones anteriores a que estas secciones se agruparan en «Organización».
@@ -337,11 +348,7 @@ export const router = createBrowserRouter(
           {
             path: 'admins',
             handle: { title: 'Administradores' },
-            element: (
-              <Suspense fallback={<PageLoader />}>
-                <AdminsPage />
-              </Suspense>
-            ),
+            element: <Navigate to="/config/organization/admins" replace />,
           },
           {
             path: 'platform-whatsapp',

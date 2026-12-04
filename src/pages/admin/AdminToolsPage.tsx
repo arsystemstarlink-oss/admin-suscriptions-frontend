@@ -255,7 +255,7 @@ export function AdminToolsPage() {
                 </SettingsTabsList>
 
                 <TabsContent value="schedule" className="mt-4">
-              <Card className="bg-surface text-surface-foreground border border-border rounded-2xl shadow-sm">
+              <Card>
                 <CardHeader className="p-4 sm:p-5">
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div className="flex items-start gap-3 sm:items-center sm:gap-4 min-w-0">

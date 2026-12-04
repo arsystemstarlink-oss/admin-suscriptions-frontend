@@ -444,7 +444,7 @@ export function ProfilePage() {
                         return (
                           <div
                             key={report.id}
-                            className="rounded-lg border border-border-subtle bg-surface-muted px-3 py-2 text-sm"
+                            className="rounded-xl border border-border-subtle bg-surface-muted px-3 py-2 text-sm"
                           >
                             <div className="flex items-center justify-between gap-2">
                               <span className="min-w-0 truncate text-muted-foreground">

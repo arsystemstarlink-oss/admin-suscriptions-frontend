@@ -6,6 +6,10 @@ import { useOrganizationStore } from '@/stores/organization.store'
 import { useIsSuperAdmin } from '@/stores/auth.store'
 import { ListCard, ListPageLayout } from '@/components/design-system'
 import { OrganizationSelectionEmptyState } from '@/components/organizations/OrganizationSelectionEmptyState'
+import { BsReference } from '@/components/exchange/BsReference'
+import { useDolarRates } from '@/hooks/useExchange'
+import { useExchangeStore } from '@/stores/exchange.store'
+import { getRateForSource } from '@/lib/exchange'
 import { getClientFullName } from '@/lib/utils'
 import {
   PAYMENT_METHOD_LABELS,
@@ -13,20 +17,21 @@ import {
   formatDate,
 } from '@/lib/constants'
 
-const now = new Date()
-const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1))
-const monthEnd = new Date(Date.UTC(monthStart.getUTCFullYear(), monthStart.getUTCMonth() + 1, 1))
-
-const monthLabel = new Intl.DateTimeFormat('es-VE', {
-  month: 'long',
-  year: 'numeric',
-  timeZone: 'UTC',
-}).format(monthStart)
-
 export function CollectedPaymentsPage() {
   const isSuperAdmin = useIsSuperAdmin()
   const organizationId = useOrganizationStore((state) => state.selectedOrganizationId)
   const [search, setSearch] = useState('')
+  const exchangeSource = useExchangeStore((state) => state.source)
+  const { data: exchangeRates } = useDolarRates()
+  const activeRate = getRateForSource(exchangeRates, exchangeSource)
+  const now = new Date()
+  const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1))
+  const monthEnd = new Date(Date.UTC(monthStart.getUTCFullYear(), monthStart.getUTCMonth() + 1, 1))
+  const monthLabel = new Intl.DateTimeFormat('es-VE', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(monthStart)
 
   const { data, isLoading, isError, isFetching, refetch } = useBillingPeriods(
     {
@@ -69,7 +74,7 @@ export function CollectedPaymentsPage() {
     return bTime - aTime
   })
 
-  const collectedTotal = filteredPeriods.reduce((total, period) => total + period.amount, 0)
+  const collectedTotal = periods.reduce((total, period) => total + period.amount, 0)
   const isEmpty = !isLoading && filteredPeriods.length === 0
 
   return (
@@ -97,6 +102,7 @@ export function CollectedPaymentsPage() {
             <Link
               to={`/subscriptions/${period.subscription.id}`}
               className="block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              aria-label={`Ver pago de ${getClientFullName(period.client)} por ${period.periodLabel}`}
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
@@ -108,9 +114,12 @@ export function CollectedPaymentsPage() {
                     {period.client?.dni ? ` · C.I. ${period.client.dni}` : ''}
                   </p>
                 </div>
-                <span className="shrink-0 text-base font-bold text-foreground">
-                  {formatCurrency(period.amount)}
-                </span>
+                <div className="shrink-0 text-right">
+                  <span className="block text-base font-bold text-foreground">
+                    {formatCurrency(period.amount)}
+                  </span>
+                  <BsReference usdAmount={period.amount} rate={activeRate} className="block text-right" />
+                </div>
               </div>
 
               <div className="mt-3 flex items-end justify-between gap-3">

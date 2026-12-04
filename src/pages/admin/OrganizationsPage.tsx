@@ -314,7 +314,7 @@ export function OrganizationsPage() {
                     <MoreHorizontal aria-hidden="true" className="h-4 w-4 shrink-0" />
                     <span className="hidden sm:inline">Más acciones</span>
                   </summary>
-                  <div className="absolute right-0 top-full z-30 mt-2 flex min-w-48 flex-col gap-1 rounded-xl border border-border bg-surface-elevated p-2 text-surface-elevated-foreground shadow-sm">
+                  <div className="absolute right-0 top-full z-30 mt-2 flex min-w-48 flex-col gap-1 rounded-2xl border border-border bg-surface-elevated p-2 text-surface-elevated-foreground shadow-sm">
                     {organization.slug && (
                       <Button
                         type="button"

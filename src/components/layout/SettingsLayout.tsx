@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { Outlet } from 'react-router-dom'
 import { PageSubNav, type PageSubNavTab } from '@/components/layout/PageSubNav'
-import { MessagesSquare, User, UserPlus, Building2, BarChart3 } from 'lucide-react'
+import { MessagesSquare, User, Building2, BarChart3 } from 'lucide-react'
 import { useIsSuperAdmin } from '@/stores/auth.store'
 
 // Etiquetas de una sola palabra: en móvil la barra no tiene sitio para dos.
@@ -55,15 +55,7 @@ export function SettingsLayout() {
         icon: Building2,
         label: 'Organización',
         title: 'Organización',
-        subtitle: 'Avisos por WhatsApp y tareas automáticas de tu organización',
-        end: false,
-      },
-      {
-        to: '/config/admins',
-        icon: UserPlus,
-        label: 'Admins',
-        title: 'Admins',
-        subtitle: 'Creación de administradores adicionales',
+        subtitle: 'Administradores, avisos por WhatsApp y tareas automáticas de tu organización',
         end: false,
       },
     ]

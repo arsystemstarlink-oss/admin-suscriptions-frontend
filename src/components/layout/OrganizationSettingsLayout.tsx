@@ -1,7 +1,7 @@
-import { NavLink, Navigate, Outlet } from 'react-router-dom'
-import { OrganizationsPage } from '@/routes/lazy-pages'
+import { NavLink, Navigate, Outlet, useLocation } from 'react-router-dom'
 import { useIsSuperAdmin } from '@/stores/auth.store'
 import { cn } from '@/lib/utils'
+import { OrganizationsPage } from '@/routes/lazy-pages'
 
 const BASE_PATH = '/config/organization'
 
@@ -19,9 +19,22 @@ const ORGANIZATION_SECTIONS: Section[] = [
 /** Todo lo que se configura por organización, en un solo lugar de Ajustes. */
 export function OrganizationSettingsLayout() {
   const isSuperAdmin = useIsSuperAdmin()
+  const location = useLocation()
   const sections = isSuperAdmin
     ? [{ to: BASE_PATH, label: 'Todas', end: true }, ...ORGANIZATION_SECTIONS]
-    : ORGANIZATION_SECTIONS
+    : [
+        ...ORGANIZATION_SECTIONS,
+        { to: `${BASE_PATH}/admins`, label: 'Administradores' },
+      ]
+  const organizationDetailSegment = location.pathname.replace(`${BASE_PATH}/`, '').split('/')[0]
+  const isOrganizationDetail =
+    location.pathname !== BASE_PATH &&
+    isSuperAdmin &&
+    organizationDetailSegment &&
+    !['whatsapp', 'tasks', 'admins'].includes(organizationDetailSegment)
+  if (isSuperAdmin && isOrganizationDetail) {
+    return <Outlet />
+  }
 
   return (
     <div className="space-y-3 sm:space-y-4">

@@ -161,10 +161,12 @@ export function useUpdateSubscription() {
       data: UpdateSubscriptionRequest
       organizationId?: string
     }) => subscriptionsApi.update(id, data, organizationId ?? selectedOrganizationId ?? undefined),
-    onSuccess: (_data, variables) => {
+    onSuccess: (data, variables) => {
       qc.invalidateQueries({ queryKey: qk.subscriptions.lists })
       qc.invalidateQueries({ queryKey: qk.subscriptions.detail(variables.id) })
       qc.invalidateQueries({ queryKey: qk.clients.lists })
+      qc.invalidateQueries({ queryKey: qk.clients.detail(data.clientId) })
+      qc.invalidateQueries({ queryKey: qk.billing.all })
     },
   })
 }

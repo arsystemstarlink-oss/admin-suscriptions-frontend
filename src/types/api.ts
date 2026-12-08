@@ -646,6 +646,7 @@ export interface Subscription {
   planId: string
   kitNumber: string
   accountNumber?: string
+  nickname?: string
   billingDay: number
   status: SubscriptionStatus
   maxOverduePeriods: number
@@ -728,7 +729,7 @@ export interface BillingPeriod {
 }
 
 export interface BillingPeriodWithDetails extends BillingPeriod {
-  subscription: Pick<Subscription, 'id' | 'kitNumber' | 'status'>
+  subscription: Pick<Subscription, 'id' | 'kitNumber' | 'nickname' | 'status'>
   client?: Pick<Client, 'id' | 'firstName' | 'lastName' | 'phone' | 'dni' | 'email'> | null
   plan: Pick<Plan, 'id' | 'name' | 'price'>
 }
@@ -917,6 +918,7 @@ export interface CreateSubscriptionRequest {
   planId: string
   kitNumber: string
   accountNumber?: string
+  nickname?: string | null
   billingDay: number
   maxOverduePeriods?: number
   activationDate?: string
@@ -927,6 +929,7 @@ export interface UpdateSubscriptionRequest {
   planId?: string
   kitNumber?: string
   accountNumber?: string
+  nickname?: string | null
   billingDay?: number
   status?: SubscriptionStatus
   maxOverduePeriods?: number

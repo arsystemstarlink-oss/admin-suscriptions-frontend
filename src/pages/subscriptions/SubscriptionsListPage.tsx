@@ -427,6 +427,7 @@ export function SubscriptionsListPage() {
                           <p className="text-xs text-muted-foreground font-medium truncate leading-tight mt-0.5">
                             {sub.accountNumber ? `${sub.kitNumber} • ` : ''}{sub.plan.name}
                           </p>
+                          {sub.nickname && <p className="text-xs text-muted-foreground truncate">Apodo: {sub.nickname}</p>}
                         </div>
                     </div>
 

@@ -53,6 +53,9 @@ function buildSubscriptionStatusMessage(
     const accountNumber = subscription.accountNumber || subscription.kitNumber
     const lines = [
       `*Número: ${String(index + 1).padStart(2, '0')}*`,
+      ...(sortedSubscriptions.length > 1 && sortedSubscriptions.some((item) => item.nickname?.trim())
+        ? [`*Nombre:* ${subscription.nickname?.trim() || clientName}`]
+        : []),
       `*Cuenta:* (${accountNumber})`,
       `*Plan:* ${subscription.plan.name}`,
       `*Suscripción:* ${SUBSCRIPTION_STATUS_LABELS[subscription.status]}`,
@@ -80,7 +83,7 @@ function buildSubscriptionStatusMessage(
 
   return [
     '*Estado de Cuenta*',
-    `Nombre: *${clientName}*`,
+    `Nombre: *${sortedSubscriptions.length === 1 ? sortedSubscriptions[0].nickname?.trim() || clientName : clientName}*`,
     '',
     subscriptionSummaries.length > 0
       ? subscriptionSummaries.join('\n\n')
@@ -164,7 +167,7 @@ export function ClientDetailPage() {
       openQuickPay({
         period: {
           ...sub.currentPeriod,
-          subscription: { id: sub.id, kitNumber: sub.kitNumber, status: sub.status },
+          subscription: { id: sub.id, kitNumber: sub.kitNumber, nickname: sub.nickname, status: sub.status },
           client: { id: client.id, firstName: client.firstName, lastName: client.lastName, phone: client.phone, dni: client.dni, email: client.email },
           plan: sub.plan,
         },
@@ -393,6 +396,7 @@ export function ClientDetailPage() {
                       <p className="mt-0.5 truncate text-xs font-medium text-muted-foreground">
                         {sub.accountNumber ? `${sub.kitNumber} • ` : ''}{sub.plan?.name || 'N/D'} • {formatCurrency(sub.plan?.price || 0)}/mes
                       </p>
+                      {sub.nickname && <p className="mt-0.5 truncate text-xs text-muted-foreground">Apodo: {sub.nickname}</p>}
                     </div>
                     {sub.hasDebt && (
                       <Badge variant="destructive" className="shrink-0 gap-1 px-2 py-0.5 text-xs">

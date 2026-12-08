@@ -34,6 +34,7 @@ const subscriptionEditSchema = z.object({
   planId: z.string().min(1, 'Selecciona un plan'),
   kitNumber: z.string().min(1, 'El código del servicio es requerido'),
   accountNumber: z.string().optional(),
+  nickname: z.string().max(100, 'Máximo 100 caracteres').optional(),
   billingDay: z.coerce.number().min(1, 'Debe ser entre 1 y 30').max(30, 'Debe ser entre 1 y 30'),
   maxOverduePeriods: z.coerce.number().min(1).max(3).optional(),
 })
@@ -78,6 +79,7 @@ export function SubscriptionEditPage() {
           planId: initialPlanId,
           kitNumber: subscription.kitNumber,
           accountNumber: subscription.accountNumber || '',
+          nickname: subscription.nickname || '',
           billingDay: subscription.billingDay,
           maxOverduePeriods: subscription.maxOverduePeriods,
         }
@@ -97,6 +99,7 @@ export function SubscriptionEditPage() {
           planId: formData.planId || initialPlanId,
           kitNumber: formData.kitNumber,
           accountNumber: formData.accountNumber || undefined,
+          nickname: formData.nickname?.trim() || null,
           billingDay: formData.billingDay,
           maxOverduePeriods: formData.maxOverduePeriods || 2,
         },
@@ -214,6 +217,13 @@ export function SubscriptionEditPage() {
                   <LockKeyhole className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
                 </div>
                 <p className="text-xs text-muted-foreground">Identificador fijo; no se puede modificar.</p>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="nickname">Apodo (opcional)</Label>
+                <Input id="nickname" maxLength={100} {...register('nickname')} placeholder="Ej: Antena de la casa" />
+                <p className="text-xs text-muted-foreground">Se usa en los mensajes de esta suscripción en lugar del nombre del cliente.</p>
+                {errors.nickname && <p className="text-sm text-destructive">{errors.nickname.message}</p>}
               </div>
 
               <div className="space-y-2">

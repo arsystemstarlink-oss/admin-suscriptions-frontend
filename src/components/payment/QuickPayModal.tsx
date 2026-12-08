@@ -150,7 +150,7 @@ export function QuickPayModal() {
   const clientPhone = period.client?.phone?.replace(/\D/g, '')
   const paymentConfirmationUrl = clientPhone
     ? `https://wa.me/${clientPhone}?text=${encodeURIComponent(
-        `Hola ${getClientFullName(period.client)}, recibimos tu pago de ${formatCurrency(period.amount)} correspondiente a ${period.periodLabel}. ¡Gracias!`,
+        `Hola ${period.subscription?.nickname?.trim() || getClientFullName(period.client)}, recibimos tu pago de ${formatCurrency(period.amount)} correspondiente a ${period.periodLabel}. ¡Gracias!`,
       )}`
     : null
 

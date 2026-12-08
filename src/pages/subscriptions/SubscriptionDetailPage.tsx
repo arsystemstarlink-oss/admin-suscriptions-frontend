@@ -165,7 +165,7 @@ export function SubscriptionDetailPage() {
     openQuickPay({
       period: {
         ...period,
-        subscription: { id: subscription.id, kitNumber: subscription.kitNumber, status: subscription.status },
+        subscription: { id: subscription.id, kitNumber: subscription.kitNumber, nickname: subscription.nickname, status: subscription.status },
         client: subscription.client,
         plan: subscription.plan,
       },
@@ -175,7 +175,7 @@ export function SubscriptionDetailPage() {
   const handleEditPeriod = (period: BillingPeriod) => {
     setEditingPeriod({
       ...period,
-      subscription: { id: subscription.id, kitNumber: subscription.kitNumber, status: subscription.status },
+      subscription: { id: subscription.id, kitNumber: subscription.kitNumber, nickname: subscription.nickname, status: subscription.status },
       client: subscription.client,
       plan: subscription.plan,
     })
@@ -240,6 +240,7 @@ export function SubscriptionDetailPage() {
             <p className="text-sm font-medium text-muted-foreground mt-1">
               {subscription.accountNumber ? `${subscription.kitNumber} • ` : ''}Plan: {subscription.plan.name}
             </p>
+            {subscription.nickname && <p className="text-sm text-muted-foreground">Apodo: {subscription.nickname}</p>}
           </div>
           <div className="flex flex-col items-end gap-1.5 shrink-0">
             <Badge className={`px-2.5 py-1 ${SUBSCRIPTION_STATUS_COLORS[subscription.status]}`}>

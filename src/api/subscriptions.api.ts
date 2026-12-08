@@ -1,5 +1,6 @@
 import { api } from './client'
 import type {
+  Subscription,
   SubscriptionWithDetails,
   SubscriptionDetailResponse,
   CreateSubscriptionRequest,
@@ -50,8 +51,8 @@ export const subscriptionsApi = {
     id: string,
     data: UpdateSubscriptionRequest,
     organizationId?: string
-  ): Promise<SubscriptionWithDetails> => {
-    const response = await api.put<SubscriptionWithDetails>(`/subscriptions/${id}`, data, {
+  ): Promise<Subscription> => {
+    const response = await api.put<Subscription>(`/subscriptions/${id}`, data, {
       params: organizationId ? { organizationId } : undefined,
     })
     return response.data

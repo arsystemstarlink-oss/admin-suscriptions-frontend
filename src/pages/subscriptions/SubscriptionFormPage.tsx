@@ -38,6 +38,7 @@ const subscriptionSchema = z.object({
   planId: z.string().min(1, 'Selecciona un plan'),
   kitNumber: z.string().min(1, 'Ingresa el código del servicio'),
   accountNumber: z.string().optional(),
+  nickname: z.string().max(100, 'Máximo 100 caracteres').optional(),
   billingDay: z.coerce.number().min(1, 'Debe ser entre 1 y 30').max(30, 'Debe ser entre 1 y 30'),
   maxOverduePeriods: z.coerce.number().min(1).max(3).optional(),
   activationDate: z.string().optional(),
@@ -210,6 +211,7 @@ export function SubscriptionFormPage() {
         planId: formData.planId,
         kitNumber: formData.kitNumber,
         accountNumber: formData.accountNumber || undefined,
+        nickname: formData.nickname?.trim() || undefined,
         billingDay: formData.billingDay,
         maxOverduePeriods: formData.maxOverduePeriods || 2,
         ...(isRetroactive && formData.activationDate ? {
@@ -381,6 +383,13 @@ export function SubscriptionFormPage() {
             {errors.kitNumber && (
               <p className="text-sm text-destructive font-medium">{errors.kitNumber.message}</p>
             )}
+          </div>
+
+          <div className="space-y-2.5">
+            <Label htmlFor="nickname">Apodo <span className="text-muted-foreground font-normal">(Opcional)</span></Label>
+            <Input id="nickname" maxLength={100} {...register('nickname')} placeholder="Ej: Antena de la casa" className="h-12" />
+            <p className="text-xs text-muted-foreground">Se usa en los mensajes de esta suscripción en lugar del nombre del cliente.</p>
+            {errors.nickname && <p className="text-sm text-destructive font-medium">{errors.nickname.message}</p>}
           </div>
 
           <div className="space-y-2.5">

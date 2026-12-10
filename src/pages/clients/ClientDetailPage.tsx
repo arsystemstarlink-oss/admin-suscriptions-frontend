@@ -10,7 +10,7 @@ import { billingApi } from '@/api/billing.api'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Edit, Trash2, DollarSign, Phone, Mail, Box, Calendar, AlertTriangle, SearchX, MessageSquare, MapPin, AlignLeft, ShieldAlert, CreditCard, Plus, Link2, Check, LoaderCircle, Copy } from 'lucide-react'
+import { Edit, Trash2, DollarSign, Phone, Mail, Box, Calendar, AlertTriangle, CheckCircle, SearchX, MessageSquare, MapPin, AlignLeft, ShieldAlert, CreditCard, Plus, Link2, Check, LoaderCircle, Copy } from 'lucide-react'
 import { formatCurrency, formatDate, SUBSCRIPTION_STATUS_LABELS, SUBSCRIPTION_STATUS_COLORS, isExpiringSoon, getExpiringLabel } from '@/lib/constants'
 import { getClientFullName, getInitial, canPayCurrentPeriod, canPayAdvance } from '@/lib/utils'
 import { getErrorMessage, isNotFoundError } from '@/lib/error-handler'
@@ -267,102 +267,119 @@ export function ClientDetailPage() {
         }
       />
 
-      {/* Perfil del Cliente */}
-      <div className="bg-surface text-surface-foreground border border-border rounded-2xl p-3 shadow-sm sm:rounded-3xl sm:p-5">
-        <div className="flex items-center gap-3 sm:gap-4">
-          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-surface-muted text-xl font-bold text-surface-muted-foreground sm:h-16 sm:w-16 sm:text-2xl">
+      <section aria-labelledby="client-profile-heading" className="rounded-2xl border border-border bg-surface p-4 text-surface-foreground shadow-sm sm:rounded-3xl sm:p-5">
+        <div className="flex items-start gap-3">
+          <div aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary/10 text-base font-bold text-primary-text">
             {initial}
           </div>
           <div className="min-w-0 flex-1">
-            <h1 className="truncate text-xl font-bold leading-tight text-foreground">
+            <h1 id="client-profile-heading" className="break-words text-xl font-bold leading-tight text-foreground">
               {getClientFullName(client)}
             </h1>
-            <div className="mt-1 flex flex-col gap-0.5 text-xs text-muted-foreground sm:gap-1 sm:text-sm">
-              <span className="flex items-center gap-1.5 truncate">
-                <Phone className="h-3.5 w-3.5 shrink-0" /> {client.phone}
+            <div className="mt-1 flex flex-col gap-1 text-sm text-muted-foreground">
+              <span className="flex min-w-0 items-start gap-1.5">
+                <Phone className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <span className="min-w-0 break-all">{client.phone}</span>
               </span>
               {client.dni && (
-                <span className="flex items-center gap-1.5 truncate">
-                  <CreditCard className="h-3.5 w-3.5 shrink-0" /> C.I. {client.dni}
+                <span className="flex min-w-0 items-start gap-1.5">
+                  <CreditCard className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span className="min-w-0 break-words">C.I. {client.dni}</span>
                 </span>
               )}
               {client.email && (
-                <span className="flex items-center gap-1.5 truncate">
-                  <Mail className="h-3.5 w-3.5 shrink-0" /> {client.email}
+                <span className="flex min-w-0 items-start gap-1.5">
+                  <Mail className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span className="min-w-0 break-all">{client.email}</span>
                 </span>
               )}
             </div>
           </div>
         </div>
 
-        <ClientDebtSummary
-          clientId={client.id}
-          organizationId={organizationId || undefined}
-          enabled={!isSuperAdmin || !!organizationId}
-        />
+        <div className="mt-4 border-t border-border-subtle pt-4 sm:mt-5 sm:pt-5">
+          <h2 className="text-sm font-bold text-foreground">Resumen de cobros</h2>
+          <ClientDebtSummary
+            clientId={client.id}
+            organizationId={organizationId || undefined}
+            enabled={!isSuperAdmin || !!organizationId}
+          />
+        </div>
 
-        <div className="mt-3 grid grid-cols-2 gap-2 sm:mt-5">
-          <button
-            onClick={handleOpenChat}
-            disabled={!client.phone}
-            aria-label="Abrir chat de WhatsApp"
-            className="flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-border-subtle bg-surface-muted px-2 text-xs font-semibold text-surface-muted-foreground transition-colors hover:bg-surface-hover active:bg-surface-active touch-manipulation disabled:opacity-50 sm:h-11 sm:px-3 sm:text-sm"
-          >
-            <MessageSquare className="h-4 w-4" /> Abrir WhatsApp
-          </button>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={handleCopyConsultationLink}
-            disabled={!consultationUrl || isLoadingOrganization}
-            aria-label={consultaLinkCopied ? 'Enlace de consulta copiado' : 'Copiar enlace de consulta'}
-            title={
-              organizationError
-                ? 'No se pudo cargar el enlace de consulta'
-                : !organizationSlug && !isLoadingOrganization
-                  ? 'La organización no tiene un enlace de consulta'
-                  : 'Copiar enlace de consulta'
-            }
-            className="h-10 gap-2 px-2 text-xs sm:h-11 sm:px-3 sm:text-sm"
-          >
-            {consultaLinkCopied ? <Check className="h-4 w-4 shrink-0" /> : <Link2 className="h-4 w-4 shrink-0" />}
-            {consultaLinkCopied ? 'Copiado' : 'Copiar enlace'}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => void handleCopySubscriptionStatus()}
-            disabled={isCopyingStatus}
-            className="col-span-2 h-10 gap-2 px-2 text-xs sm:h-11 sm:px-3 sm:text-sm"
-          >
-            {isCopyingStatus
-              ? <LoaderCircle className="h-4 w-4 shrink-0 animate-spin" />
-              : <Copy className="h-4 w-4 shrink-0" />}
-            {isCopyingStatus ? 'Preparando estado...' : 'Copiar estado para WhatsApp'}
-          </Button>
+        <div className="mt-4 border-t border-border-subtle pt-4 sm:mt-5 sm:pt-5">
+          <h2 className="text-sm font-bold text-foreground">Acciones</h2>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={handleOpenChat}
+              disabled={!client.phone}
+              aria-label="Abrir chat de WhatsApp"
+              className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-border-subtle bg-surface-muted px-2 py-2 text-center text-xs font-semibold text-surface-muted-foreground transition-colors hover:bg-surface-hover active:bg-surface-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 touch-manipulation disabled:opacity-50 sm:px-3 sm:text-sm"
+            >
+              <MessageSquare className="h-4 w-4 shrink-0" aria-hidden="true" /> Abrir WhatsApp
+            </button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleCopyConsultationLink}
+              disabled={!consultationUrl || isLoadingOrganization}
+              aria-label={consultaLinkCopied ? 'Enlace de consulta copiado' : 'Copiar enlace de consulta'}
+              title={
+                organizationError
+                  ? 'No se pudo cargar el enlace de consulta'
+                  : !organizationSlug && !isLoadingOrganization
+                    ? 'La organización no tiene un enlace de consulta'
+                    : 'Copiar enlace de consulta'
+              }
+              className="min-h-11 h-auto gap-2 whitespace-normal rounded-xl px-2 text-center text-xs sm:px-3 sm:text-sm"
+            >
+              {consultaLinkCopied ? <Check className="h-4 w-4 shrink-0" /> : <Link2 className="h-4 w-4 shrink-0" />}
+              {consultaLinkCopied ? 'Copiado' : 'Copiar enlace'}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => void handleCopySubscriptionStatus()}
+              disabled={isCopyingStatus}
+              className="col-span-2 min-h-11 h-auto gap-2 whitespace-normal rounded-xl px-2 text-center text-xs sm:px-3 sm:text-sm"
+            >
+              {isCopyingStatus
+                ? <LoaderCircle className="h-4 w-4 shrink-0 animate-spin" />
+                : <Copy className="h-4 w-4 shrink-0" />}
+              {isCopyingStatus ? 'Preparando estado...' : 'Copiar estado para WhatsApp'}
+            </Button>
+          </div>
+          {organizationError && (
+            <p role="status" className="mt-2 text-xs text-destructive">
+              No se pudo cargar el enlace de consulta de la organización.
+            </p>
+          )}
         </div>
-        {organizationError && (
-          <p role="status" className="mt-2 text-xs text-destructive">
-            No se pudo cargar el enlace de consulta de la organización.
-          </p>
-        )}
-      </div>
+      </section>
 
-      {/* Mini KPIs Horizontales */}
-      <div className="flex snap-x snap-mandatory gap-2 overflow-x-auto px-4 no-scrollbar touch-pan-x -mx-4 sm:gap-3">
-        <div className="flex w-[40vw] min-w-31.25 shrink-0 snap-center flex-col justify-center rounded-xl border border-border bg-surface p-2.5 text-surface-foreground sm:w-[45vw] sm:min-w-35 sm:rounded-2xl sm:p-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground sm:text-xs">Activas</p>
-          <p className="text-xl font-bold leading-tight text-success sm:text-2xl">{summary.activeSubscriptions}</p>
+      <dl className="grid gap-2 sm:grid-cols-3 sm:gap-3">
+        <div className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-border bg-surface p-3 text-surface-foreground sm:flex-col sm:items-stretch sm:gap-1 sm:rounded-2xl sm:p-4">
+          <dt className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-success">
+            <CheckCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Activas</span>
+          </dt>
+          <dd className="min-w-0 break-all text-right text-base font-bold text-success">{summary.activeSubscriptions}</dd>
         </div>
-        <div className="flex w-[40vw] min-w-31.25 shrink-0 snap-center flex-col justify-center rounded-xl border border-border bg-surface p-2.5 text-surface-foreground sm:w-[45vw] sm:min-w-35 sm:rounded-2xl sm:p-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground sm:text-xs">Vencidos</p>
-          <p className="text-xl font-bold leading-tight text-destructive sm:text-2xl">{summary.totalOverdue}</p>
+        <div className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-border bg-surface p-3 text-surface-foreground sm:flex-col sm:items-stretch sm:gap-1 sm:rounded-2xl sm:p-4">
+          <dt className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-destructive">
+            <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Vencidos</span>
+          </dt>
+          <dd className="min-w-0 break-all text-right text-base font-bold text-destructive">{summary.totalOverdue}</dd>
         </div>
-        <div className="flex w-[40vw] min-w-31.25 shrink-0 snap-center flex-col justify-center rounded-xl border border-border bg-surface p-2.5 text-surface-foreground sm:w-[45vw] sm:min-w-35 sm:rounded-2xl sm:p-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground sm:text-xs">Total</p>
-          <p className="text-xl font-bold leading-tight text-foreground sm:text-2xl">{summary.totalSubscriptions}</p>
+        <div className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-border bg-surface p-3 text-surface-foreground sm:flex-col sm:items-stretch sm:gap-1 sm:rounded-2xl sm:p-4">
+          <dt className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-muted-foreground">
+            <Box className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Total</span>
+          </dt>
+          <dd className="min-w-0 break-all text-right text-base font-bold text-foreground">{summary.totalSubscriptions}</dd>
         </div>
-      </div>
+      </dl>
 
       <Tabs defaultValue="subscriptions" className="mt-1 sm:mt-2">
         <TabsList className="grid h-11 w-full grid-cols-2 rounded-xl border border-border-subtle bg-surface-muted p-1 sm:h-12">

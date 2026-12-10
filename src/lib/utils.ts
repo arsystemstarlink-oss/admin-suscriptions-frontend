@@ -26,6 +26,10 @@ export function normalizeDni(raw: string): string {
   return prefix ? `${prefix}-${digits}` : digits
 }
 
+export function normalizeAccountNumber(raw: string): string {
+  return raw.trim().replace(/^(?:ACC-)+/i, 'ACC-')
+}
+
 export function isValidDni(dni: string): boolean {
   return /^[VJ]-\d{7,9}$/.test(dni)
 }

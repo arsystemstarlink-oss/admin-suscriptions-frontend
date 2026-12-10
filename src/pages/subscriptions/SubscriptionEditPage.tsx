@@ -22,6 +22,7 @@ import {
 import { CalendarDays, LockKeyhole, Minus, Plus } from 'lucide-react'
 import { toast } from 'sonner'
 import { handleApiError } from '@/lib/error-handler'
+import { normalizeAccountNumber } from '@/lib/utils'
 import { DetailNav } from '@/components/design-system/DetailNav'
 import { FormActionBar } from '@/components/design-system/FormActionBar'
 import { UnsavedChangesGuard } from '@/components/design-system/UnsavedChangesGuard'
@@ -228,7 +229,11 @@ export function SubscriptionEditPage() {
 
               <div className="space-y-2">
                 <Label htmlFor="accountNumber">Número de Cuenta</Label>
-                <Input id="accountNumber" {...register('accountNumber')} placeholder="Ej: ACC-8381534-78084-24" />
+                <Input
+                  id="accountNumber"
+                  {...register('accountNumber', { setValueAs: normalizeAccountNumber })}
+                  placeholder="Ej: ACC-8381534-78084-24"
+                />
                 <p className="text-xs text-muted-foreground">Opcional. Cuenta del servicio en tu proveedor, si aplica.</p>
               </div>
 

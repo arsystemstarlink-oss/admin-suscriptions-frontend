@@ -270,7 +270,7 @@ export function LoginPage() {
                     }
                     className={cn(
                       'h-13 pl-11 pr-12 text-base rounded-xl border-input bg-surface-muted text-foreground shadow-[inset_0_1px_2px_rgb(0,0,0,0.03)] transition-all duration-200 ease-out',
-                      'placeholder:text-muted-foreground/70',
+                      'placeholder:text-muted-foreground/70 [&::-ms-reveal]:hidden',
                       passwordShowError &&
                         'border-destructive/40 focus-visible:ring-destructive/20',
                       isLoading && 'opacity-60'

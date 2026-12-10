@@ -6,7 +6,7 @@ import { useIsSuperAdmin } from '@/stores/auth.store'
 import { useUIStore } from '@/stores/ui.store'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { AlertTriangle, SearchX, Edit, Play, Pause, Trash2, DollarSign, Phone, Box, ListChecks, Hash, Clock, UserRound, Bell, Info } from 'lucide-react'
+import { AlertTriangle, CheckCircle, SearchX, Edit, Play, Pause, Trash2, DollarSign, Phone, Box, ListChecks, Clock, UserRound, Bell, Info } from 'lucide-react'
 import { formatCurrency, formatDate, SUBSCRIPTION_STATUS_LABELS, SUBSCRIPTION_STATUS_COLORS, BILLING_PERIOD_STATUS_LABELS, BILLING_PERIOD_STATUS_COLORS, PAYMENT_METHOD_LABELS, isExpiringSoon, getExpiringLabel, STATUS_ERROR, STATUS_INFO, STATUS_SUCCESS } from '@/lib/constants'
 import { getClientFullName, getInitial, hasOlderUnpaidPeriod, canPayAdvance, isAdvancePeriod } from '@/lib/utils'
 import { SubscriptionStatus } from '@/types/api'
@@ -231,18 +231,34 @@ export function SubscriptionDetailPage() {
       {/* Perfil de la Suscripción */}
       <div className="bg-surface text-surface-foreground border border-border rounded-2xl p-3 shadow-sm space-y-3 sm:rounded-3xl sm:p-5 sm:space-y-4">
 
-        <div className="flex items-start justify-between gap-2 sm:gap-3">
-          <div className="min-w-0">
-            <h1 className="text-xl font-bold tracking-tight text-foreground truncate flex items-center gap-2">
-              <Box className="h-5 w-5 text-muted-foreground sm:h-6 sm:w-6" />
-              {subscription.accountNumber ? subscription.accountNumber : subscription.kitNumber}
-            </h1>
-            <p className="text-sm font-medium text-muted-foreground mt-1">
-              {subscription.accountNumber ? `${subscription.kitNumber} • ` : ''}Plan: {subscription.plan.name}
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              {subscription.accountNumber ? 'Cuenta' : 'KIT'}
             </p>
-            {subscription.nickname && <p className="text-sm text-muted-foreground">Apodo: {subscription.nickname}</p>}
+            <h1 className="mt-1 flex items-start gap-2 text-lg font-bold leading-tight tracking-tight text-foreground sm:text-xl">
+              <Box className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground sm:h-6 sm:w-6" />
+              <span className="break-all">
+                {subscription.accountNumber ? subscription.accountNumber : subscription.kitNumber}
+              </span>
+            </h1>
+            <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+              {subscription.accountNumber && (
+                <span className="break-all">
+                  {subscription.kitNumber}
+                </span>
+              )}
+              {subscription.accountNumber && <span aria-hidden="true">•</span>}
+              <span className="font-medium">Plan:</span>
+              <span className="text-foreground">{subscription.plan.name}</span>
+            </div>
+            {subscription.nickname && (
+              <p className="mt-1 text-sm text-muted-foreground">
+                Apodo: <span className="font-medium text-foreground">{subscription.nickname}</span>
+              </p>
+            )}
           </div>
-          <div className="flex flex-col items-end gap-1.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-1.5 sm:flex-col sm:items-end sm:shrink-0">
             <Badge className={`px-2.5 py-1 ${SUBSCRIPTION_STATUS_COLORS[subscription.status]}`}>
               {SUBSCRIPTION_STATUS_LABELS[subscription.status]}
             </Badge>
@@ -262,10 +278,18 @@ export function SubscriptionDetailPage() {
                 <p className="text-sm font-bold text-foreground truncate">
                   {getClientFullName(subscription.client)}
                 </p>
-                <p className="text-xs text-muted-foreground truncate flex items-center gap-1 mt-0.5">
-                  <Phone className="h-3 w-3" /> {subscription.client.phone}
-                  {subscription.client.dni && ` • C.I. ${subscription.client.dni}`}
-                </p>
+                <a
+                  href={`tel:${subscription.client.phone?.replace(/\s/g, '')}`}
+                  className="mt-1 inline-flex max-w-full items-center gap-1 text-xs text-muted-foreground hover:text-primary-text"
+                >
+                  <Phone className="h-3 w-3 shrink-0" />
+                  <span className="truncate">{subscription.client.phone}</span>
+                </a>
+                {subscription.client.dni && (
+                  <p className="mt-0.5 text-xs text-muted-foreground truncate">
+                    C.I. {subscription.client.dni}
+                  </p>
+                )}
               </div>
               <Button
                 variant="outline"
@@ -276,7 +300,7 @@ export function SubscriptionDetailPage() {
               >
                 <Link to={`/subscriptions/clients/${subscription.client.id}`} state={{ from: `/subscriptions/${id}` }}>
                   <UserRound className="h-4 w-4" />
-                  <span>Ver perfil</span>
+                  <span className="hidden sm:inline">Ver perfil</span>
                 </Link>
               </Button>
             </>
@@ -284,14 +308,6 @@ export function SubscriptionDetailPage() {
             <p className="text-sm text-muted-foreground">Cliente eliminado o no disponible</p>
           )}
         </div>
-
-        {subscription.accountNumber && (
-          <div className="flex items-center gap-2 text-sm text-muted-foreground px-1">
-            <Hash className="h-4 w-4 shrink-0" />
-            <span>Cuenta: </span>
-            <span className="font-semibold text-foreground">{subscription.accountNumber}</span>
-          </div>
-        )}
 
       </div>
 
@@ -407,21 +423,29 @@ export function SubscriptionDetailPage() {
         </div>
       )}
 
-      {/* Mini KPIs Horizontales */}
-      <div className="flex gap-2 overflow-x-auto no-scrollbar touch-pan-x -mx-4 px-4 snap-x snap-mandatory pt-1 sm:gap-3 sm:pt-2">
-        <div className="snap-center shrink-0 w-[40vw] min-w-32.5 bg-surface text-surface-foreground border border-border rounded-xl p-2.5 flex flex-col justify-center sm:rounded-2xl sm:p-4">
-          <p className="text-xs font-bold text-success uppercase tracking-wide">Pagados ({summary.paidPeriods})</p>
-          <p className="text-xl font-bold text-foreground mt-1">{formatCurrency(summary.totalPaid)}</p>
+      <dl className="grid gap-2 pt-1 sm:grid-cols-3 sm:gap-3 sm:pt-2">
+        <div className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-border bg-surface p-3 text-surface-foreground sm:flex-col sm:items-stretch sm:gap-1 sm:rounded-2xl sm:p-4">
+          <dt className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-success">
+            <CheckCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Pagados ({summary.paidPeriods})</span>
+          </dt>
+          <dd className="min-w-0 break-all text-right text-base font-bold text-foreground">{formatCurrency(summary.totalPaid)}</dd>
         </div>
-        <div className="snap-center shrink-0 w-[40vw] min-w-32.5 bg-surface text-surface-foreground border border-border rounded-xl p-2.5 flex flex-col justify-center sm:rounded-2xl sm:p-4">
-          <p className="text-xs font-bold text-warning uppercase tracking-wide">Pendientes ({summary.pendingPeriods})</p>
-          <p className="text-xl font-bold text-foreground mt-1">{formatCurrency(summary.totalPending)}</p>
+        <div className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-border bg-surface p-3 text-surface-foreground sm:flex-col sm:items-stretch sm:gap-1 sm:rounded-2xl sm:p-4">
+          <dt className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-warning">
+            <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Pendientes ({summary.pendingPeriods})</span>
+          </dt>
+          <dd className="min-w-0 break-all text-right text-base font-bold text-foreground">{formatCurrency(summary.totalPending)}</dd>
         </div>
-        <div className="snap-center shrink-0 w-[40vw] min-w-32.5 bg-surface text-surface-foreground border border-border rounded-xl p-2.5 flex flex-col justify-center sm:rounded-2xl sm:p-4">
-          <p className="text-xs font-bold text-destructive uppercase tracking-wide">Vencidos ({summary.overduePeriods})</p>
-          <p className="text-xl font-bold text-destructive mt-1">{summary.overduePeriods}</p>
+        <div className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-border bg-surface p-3 text-surface-foreground sm:flex-col sm:items-stretch sm:gap-1 sm:rounded-2xl sm:p-4">
+          <dt className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-destructive">
+            <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Vencidos</span>
+          </dt>
+          <dd className="min-w-0 break-all text-right text-base font-bold text-destructive">{summary.overduePeriods}</dd>
         </div>
-      </div>
+      </dl>
 
       {/* Historial de Facturación (List Tiles) */}
       <div className="bg-surface text-surface-foreground border border-border rounded-2xl p-1.5 shadow-sm mt-1 sm:mt-2 sm:rounded-3xl sm:p-4">

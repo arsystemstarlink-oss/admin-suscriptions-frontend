@@ -25,7 +25,7 @@ import { DetailNav } from '@/components/design-system/DetailNav'
 import { FormActionBar } from '@/components/design-system/FormActionBar'
 import { UnsavedChangesGuard } from '@/components/design-system/UnsavedChangesGuard'
 import { PAYMENT_METHOD_OPTIONS } from '@/lib/constants'
-import { getClientFullName } from '@/lib/utils'
+import { getClientFullName, normalizeAccountNumber } from '@/lib/utils'
 import { PaymentMethod } from '@/types/api'
 import { useAuthStore, useIsSuperAdmin } from '@/stores/auth.store'
 import { useOrganizationStore } from '@/stores/organization.store'
@@ -148,7 +148,10 @@ export function SubscriptionFormPage() {
   }
 
   const handleAccountNumberChange = (e: ChangeEvent<HTMLInputElement>) => {
-    setValue('accountNumber', normalizeServiceCode(e.target.value), { shouldValidate: true, shouldDirty: true })
+    setValue('accountNumber', normalizeAccountNumber(normalizeServiceCode(e.target.value)), {
+      shouldValidate: true,
+      shouldDirty: true,
+    })
   }
 
   const isRetroactive = useMemo(() => {

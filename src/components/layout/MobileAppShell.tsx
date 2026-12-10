@@ -133,6 +133,10 @@ export default function MobileAppShell({
         )}
       >
         <div
+          id="detail-nav-slot"
+          className="sticky top-0 z-20 shrink-0 border-b border-border-subtle bg-background"
+        />
+        <div
           className={cn(
             'px-4 py-3 flex flex-col gap-4',
             isChatsPage && 'flex-1 min-h-0 overflow-hidden'

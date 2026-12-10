@@ -273,7 +273,7 @@ export function ClientDetailPage() {
             {initial}
           </div>
           <div className="min-w-0 flex-1">
-            <h1 id="client-profile-heading" className="break-words text-xl font-bold leading-tight text-foreground">
+            <h1 id="client-profile-heading" className="wrap-break-word text-xl font-bold leading-tight text-foreground">
               {getClientFullName(client)}
             </h1>
             <div className="mt-1 flex flex-col gap-1 text-sm text-muted-foreground">
@@ -284,7 +284,7 @@ export function ClientDetailPage() {
               {client.dni && (
                 <span className="flex min-w-0 items-start gap-1.5">
                   <CreditCard className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span className="min-w-0 break-words">C.I. {client.dni}</span>
+                  <span className="min-w-0 wrap-break-word">C.I. {client.dni}</span>
                 </span>
               )}
               {client.email && (

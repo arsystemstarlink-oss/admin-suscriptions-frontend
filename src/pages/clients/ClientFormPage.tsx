@@ -161,7 +161,7 @@ export function ClientFormPage() {
 
   if (isEdit && isLoading) {
     return (
-      <div className="flex flex-col min-h-full pb-[calc(100px+env(safe-area-inset-bottom))] bg-background -mx-4 px-4 pt-2">
+      <div className="flex flex-col min-h-full -mx-4 px-4 pt-2 pb-[calc(100px+env(safe-area-inset-bottom))] bg-background md:mx-0 md:px-0">
         <FormSkeleton label="Cargando cliente" />
       </div>
     )
@@ -191,7 +191,7 @@ export function ClientFormPage() {
   }
 
   return (
-    <div className="flex flex-col min-h-full pb-[calc(100px+env(safe-area-inset-bottom))] bg-background -mx-4 px-4 pt-2">
+    <div className="flex flex-col min-h-full -mx-4 px-4 pt-2 pb-[calc(100px+env(safe-area-inset-bottom))] bg-background md:mx-0 md:px-0">
       <UnsavedChangesGuard isDirty={isDirty} isSubmitting={isSubmitting} />
       <DetailNav
         backTo={backTo}

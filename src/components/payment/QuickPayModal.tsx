@@ -23,6 +23,7 @@ import { PaymentMethodPicker } from '@/components/payment/PaymentMethodPicker'
 import {
   formatCurrency,
   formatDate,
+  PAYMENT_METHOD_LABELS,
   SUBSCRIPTION_STATUS_COLORS,
   SUBSCRIPTION_STATUS_LABELS,
   BILLING_PERIOD_STATUS_COLORS,
@@ -281,6 +282,18 @@ export function QuickPayModal() {
             </div>
 
             <SheetFooter className="border-t border-border pt-4">
+              <div className="rounded-xl border border-border-subtle bg-surface-muted px-3 py-2.5 text-center">
+                <p className="text-sm font-semibold text-foreground">
+                  Cobrar {formatCurrency(period.amount)} a {getClientFullName(period.client)} por {period.periodLabel}
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {watch('paymentMethod')
+                    ? PAYMENT_METHOD_LABELS[watch('paymentMethod') as PaymentMethod] ?? watch('paymentMethod')
+                    : 'Selecciona un método de pago'}
+                  {' · '}
+                  {formatDate(watch('paidAt') || getLocalDateInputValue())}
+                </p>
+              </div>
               <Button
                 type="submit"
                 form="quick-pay-form"
@@ -295,10 +308,7 @@ export function QuickPayModal() {
                 ) : (
                   <>
                     <DollarSign className="h-5 w-5 mr-2 shrink-0" />
-                    <span className="flex flex-col items-start leading-tight">
-                      <span>Cobrar {formatCurrency(period.amount)}</span>
-                      <BsReference usdAmount={period.amount} rate={activeRate} className="text-xs opacity-80" />
-                    </span>
+                    <span>Confirmar cobro</span>
                   </>
                 )}
               </Button>

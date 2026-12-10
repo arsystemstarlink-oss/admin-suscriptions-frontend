@@ -150,12 +150,19 @@ export function AuthenticatedLayout() {
         <main
           ref={mainRef}
           className={cn(
-            'flex-1 p-4 md:p-6 pb-[max(1rem,env(safe-area-inset-bottom))]',
+            'flex-1',
             isChatsPage ? 'flex min-h-0 flex-col overflow-hidden' : 'overflow-auto'
           )}
         >
           <div
-            className={cn(isChatsPage && 'flex-1 min-h-0')}
+            id="detail-nav-slot"
+            className="sticky top-0 z-20 shrink-0 border-b border-border-subtle bg-background"
+          />
+          <div
+            className={cn(
+              'mx-auto w-full p-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:p-6',
+              isChatsPage && 'flex-1 min-h-0',
+            )}
           >
             <LayoutBanners />
             <Outlet />

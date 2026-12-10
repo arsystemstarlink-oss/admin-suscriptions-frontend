@@ -1,4 +1,5 @@
-import { type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { ArrowLeft } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { cn } from '@/lib/utils'
@@ -32,6 +33,11 @@ export function DetailNav({
 }: DetailNavProps) {
   const navigate = useNavigate()
   const location = useLocation()
+  const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null)
+
+  useEffect(() => {
+    setPortalTarget(document.getElementById('detail-nav-slot'))
+  }, [location.pathname])
 
   const from = getNavigationStatePath(location.state, 'from')
   const backTarget = from ?? backTo ?? '/dashboard'
@@ -52,8 +58,13 @@ export function DetailNav({
     navigate(backTarget, { replace: true, state: backState })
   }
 
-  return (
-    <div className={cn('sticky top-0 z-20 flex items-center justify-between py-3 bg-background/95 backdrop-blur-md mb-2 -mx-4 px-4', className)}>
+  if (!portalTarget) return null
+
+  return createPortal(
+    <div className={cn(
+      'flex items-center justify-between px-4 py-3 md:px-6',
+      className,
+    )}>
       <div className="flex min-w-0 items-center gap-3">
         <button
           type="button"
@@ -94,6 +105,7 @@ export function DetailNav({
         </div>
       </div>
       {actions && <div className="flex shrink-0 items-center gap-3">{actions}</div>}
-    </div>
+    </div>,
+    portalTarget,
   )
 }

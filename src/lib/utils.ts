@@ -30,6 +30,16 @@ export function normalizeAccountNumber(raw: string): string {
   return raw.trim().replace(/^(?:ACC-)+/i, 'ACC-')
 }
 
+/**
+ * El código del servicio ya trae su propio prefijo desde el servidor (ej: "KIT-038933").
+ * Anteponer la palabra "KIT" lo duplicaría, así que solo se añade cuando el código no lo trae.
+ */
+export function describeServiceCode(code: string): string {
+  const trimmed = code.trim()
+  if (!trimmed) return ''
+  return /^KIT[-\s]/i.test(trimmed) ? trimmed : `Kit ${trimmed}`
+}
+
 export function isValidDni(dni: string): boolean {
   return /^[VJ]-\d{7,9}$/.test(dni)
 }

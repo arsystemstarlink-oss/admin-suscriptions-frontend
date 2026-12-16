@@ -10,7 +10,7 @@ import { BsReference } from '@/components/exchange/BsReference'
 import { useDolarRates } from '@/hooks/useExchange'
 import { useExchangeStore } from '@/stores/exchange.store'
 import { getRateForSource } from '@/lib/exchange'
-import { getClientFullName } from '@/lib/utils'
+import { getClientFullName, describeServiceCode } from '@/lib/utils'
 import {
   PAYMENT_METHOD_LABELS,
   formatCurrency,
@@ -110,7 +110,7 @@ export function CollectedPaymentsPage() {
                     {getClientFullName(period.client)}
                   </p>
                   <p className="mt-0.5 text-xs font-medium text-muted-foreground">
-                    Kit {period.subscription.kitNumber}
+                    {describeServiceCode(period.subscription.kitNumber)}
                     {period.client?.dni ? ` · C.I. ${period.client.dni}` : ''}
                   </p>
                 </div>

@@ -234,7 +234,7 @@ export function SubscriptionDetailPage() {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
           <div className="min-w-0 flex-1">
             <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              {subscription.accountNumber ? 'Cuenta' : 'KIT'}
+              {subscription.accountNumber ? 'Cuenta' : 'Código del servicio'}
             </p>
             <h1 className="mt-1 flex items-start gap-2 text-lg font-bold leading-tight tracking-tight text-foreground sm:text-xl">
               <Box className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground sm:h-6 sm:w-6" />

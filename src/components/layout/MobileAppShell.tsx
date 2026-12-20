@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useLayoutEffect, useRef } from 'react';
 import { Building2 } from 'lucide-react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { BrandMark } from '../brand/BrandMark';
@@ -42,8 +42,30 @@ export default function MobileAppShell({
 }: MobileAppShellProps) {
   const location = useLocation();
   const mainRef = useRef<HTMLElement>(null);
+  const shellRef = useRef<HTMLDivElement>(null);
+  const mobileChromeRef = useRef<HTMLDivElement>(null);
 
   useScrollRestoration(mainRef);
+
+  useLayoutEffect(() => {
+    const chrome = mobileChromeRef.current;
+    const shell = shellRef.current;
+    if (!chrome || !shell) return;
+
+    const updateHeight = () => {
+      shell.style.setProperty('--mobile-header-h', `${chrome.getBoundingClientRect().height}px`);
+    };
+    updateHeight();
+
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', updateHeight);
+      return () => window.removeEventListener('resize', updateHeight);
+    }
+
+    const observer = new ResizeObserver(updateHeight);
+    observer.observe(chrome);
+    return () => observer.disconnect();
+  }, []);
 
   const navItems = useNavItems();
   const isChatsPage = location.pathname.startsWith('/chats');
@@ -65,9 +87,10 @@ export default function MobileAppShell({
   }
 
   return (
-    <div className="flex flex-col h-dvh w-full overflow-x-hidden bg-background text-foreground antialiased [-webkit-tap-highlight-color:transparent] [--mobile-header-h:calc(max(env(safe-area-inset-top),0.75rem)+2.75rem)] [--mobile-nav-h:calc(4.25rem+env(safe-area-inset-bottom))]">
-      {/* Header móvil en una sola fila: logo a la izquierda, acciones a la derecha */}
-      <header className="sticky top-0 z-50 select-none flex min-h-14 items-center gap-3 border-b border-border-subtle bg-header px-3 pb-2 pt-[max(env(safe-area-inset-top),12px)] text-header-foreground transition-colors">
+    <div ref={shellRef} className="flex flex-col h-dvh w-full overflow-x-hidden bg-background text-foreground antialiased [-webkit-tap-highlight-color:transparent] [--mobile-header-h:calc(max(env(safe-area-inset-top),0.75rem)+2.75rem+0.5rem+1px+2.75rem)] [--mobile-nav-h:calc(4.25rem+env(safe-area-inset-bottom))]">
+      <div ref={mobileChromeRef} className="sticky top-0 z-50 shrink-0">
+        {/* Header móvil en una sola fila: logo a la izquierda, acciones a la derecha */}
+        <header className="select-none flex min-h-14 items-center gap-3 border-b border-border-subtle bg-header px-3 pb-2 pt-[max(env(safe-area-inset-top),12px)] text-header-foreground transition-colors">
         <BrandMark size="sm" variant="light" className="min-w-0 flex-1 [&_span]:truncate" />
         <div className="flex shrink-0 items-center gap-1.5">
           {isSuperAdmin && (
@@ -121,8 +144,9 @@ export default function MobileAppShell({
             <HeaderActions />
           </div>
         </div>
-      </header>
-      <ExchangeRateBar />
+        </header>
+        <ExchangeRateBar />
+      </div>
 
       {/* Contenedor Principal (Scroll) */}
       <main

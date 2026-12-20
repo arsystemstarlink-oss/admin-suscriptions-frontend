@@ -148,6 +148,7 @@ surface-muted (inputs, wells interiores, bubbles entrantes)
 ### Plataforma
 
 - Alturas de pantalla con `dvh` (`min-h-dvh`, `h-dvh`), no `screen`: evita saltos con la barra del navegador móvil.
+- En móvil, `--mobile-header-h` mide el encabezado y la barra de tasa juntos. Las vistas a pantalla completa, como el chat abierto, empiezan debajo de ambos y terminan sobre la navegación inferior; no deben usar una altura fija para el encabezado.
 - `prefers-reduced-motion` se respeta de forma global en `index.css`; no hace falta `motion-reduce:` por componente.
 
 ## 5. Checklist antes de commitear UI

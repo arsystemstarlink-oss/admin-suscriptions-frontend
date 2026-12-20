@@ -20,7 +20,6 @@ import { PageHeader } from '@/components/design-system/PageHeader'
 import { OrganizationSelectionEmptyState } from '@/components/organizations/OrganizationSelectionEmptyState'
 import { EmptyState } from '@/components/design-system/EmptyState'
 import type { WhatsAppMessage } from '@/types/api'
-import { useUIStore } from '@/stores/ui.store'
 import { useIsSuperAdmin } from '@/stores/auth.store'
 import { Label } from '@/components/ui/label'
 import { ConfirmDialog } from '@/components/design-system/ConfirmDialog'
@@ -59,8 +58,6 @@ export function ChatsPage() {
   const selectionPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const longPressTriggeredRef = useRef(false)
   const ignoreNextConversationClickRef = useRef(false)
-  const { markChatAsRead } = useUIStore()
-  const { readChatTimestamps } = useUIStore()
   const isSuperAdmin = useIsSuperAdmin()
   const selectedOrganizationId = useOrganizationStore((state) => state.selectedOrganizationId)
   // Bandeja del super-admin con los chats que no pertenecen a ninguna organización.
@@ -152,12 +149,13 @@ export function ChatsPage() {
   )
 
   const conversationMap = useMemo(() => {
-    const map = new Map<string, { latestMessage: WhatsAppMessage; latestTimestamp: number }>()
+    const map = new Map<string, { latestMessage: WhatsAppMessage; latestTimestamp: number; hasUnread: boolean }>()
     for (const conv of conversationsData?.conversations || []) {
       if (conv.lastMessage) {
         map.set(conv.phone, {
           latestMessage: conv.lastMessage,
           latestTimestamp: new Date(conv.lastMessage.createdAt).getTime(),
+          hasUnread: conv.hasUnread,
         })
       }
     }
@@ -171,6 +169,7 @@ export function ChatsPage() {
     hasDebt: boolean
     latestMessage: WhatsAppMessage | null
     latestTimestamp: number
+    hasUnread: boolean
   }
 
   const conversationItems = useMemo<ConversationItem[]>(() => {
@@ -184,6 +183,7 @@ export function ChatsPage() {
         hasDebt: !!client.hasDebt,
         latestMessage: summary?.latestMessage ?? null,
         latestTimestamp: summary?.latestTimestamp ?? -Infinity,
+        hasUnread: summary?.hasUnread ?? false,
       }
     })
 
@@ -197,6 +197,7 @@ export function ChatsPage() {
         hasDebt: !!client?.hasDebt,
         latestMessage: conv.lastMessage,
         latestTimestamp: new Date(conv.lastMessage.createdAt).getTime(),
+        hasUnread: conv.hasUnread,
       })
     })
 
@@ -206,26 +207,17 @@ export function ChatsPage() {
   const latestConversationPhone = useMemo(() => {
     let chosenPhone: string | null = null
     let latestTimestamp = -Infinity
-    const twentyFourHoursInMs = 24 * 60 * 60 * 1000
 
     conversationItems.forEach((item) => {
       const phone = item.phone
-      if (!phone || !item.latestMessage) return
-
-      const isInbound = item.latestMessage.direction === 'INBOUND'
-      const messageAge = Date.now() - new Date(item.latestMessage.createdAt).getTime()
-      const isRecent = messageAge <= twentyFourHoursInMs
-      const lastReadAt = readChatTimestamps[phone] ?? -Infinity
-      const isUnread = item.latestTimestamp > lastReadAt
-
-      if (isInbound && isRecent && isUnread && item.latestTimestamp > latestTimestamp) {
+      if (phone && item.hasUnread && item.latestTimestamp > latestTimestamp) {
         latestTimestamp = item.latestTimestamp
         chosenPhone = phone
       }
     })
 
     return chosenPhone
-  }, [conversationItems, readChatTimestamps])
+  }, [conversationItems])
 
   useEffect(() => {
     const checkMobile = () => {
@@ -245,14 +237,13 @@ export function ChatsPage() {
     }
   }, [hasAutoSelected, isMobile, latestConversationPhone, phoneFromUrl])
 
+  const selectedConversation = selectedPhone ? conversationMap.get(selectedPhone) : undefined
+  const selectedHasUnread = selectedConversation?.hasUnread
+  const selectedMessageId = selectedConversation?.latestMessage.id
   useEffect(() => {
-    if (selectedPhone) {
-      markChatAsRead(selectedPhone, Date.now())
-      if (!isSuperAdmin || organizationId) {
-        markReadOnServer(selectedPhone)
-      }
-    }
-  }, [selectedPhone, markChatAsRead, markReadOnServer, isSuperAdmin, organizationId])
+    if (!selectedPhone || selectedHasUnread === false || (isSuperAdmin && !organizationId)) return
+    markReadOnServer(selectedPhone)
+  }, [selectedPhone, selectedHasUnread, selectedMessageId, markReadOnServer, isSuperAdmin, organizationId])
 
   useEffect(() => {
     if (!isMobile || !selectedPhone) return
@@ -426,7 +417,6 @@ export function ChatsPage() {
       next.delete('phone')
       setSearchParams(next, { replace: true })
     }
-    markChatAsRead(phone, Date.now())
   }
 
   const switchInbox = (unassigned: boolean) => {
@@ -571,10 +561,7 @@ export function ChatsPage() {
                     const latestMessage = item.latestMessage
                     const initial = getInitial(item.name)
                     const isBulkSelected = selectedPhones.has(item.phone)
-                    const isUnread =
-                      !!latestMessage &&
-                      latestMessage.direction === 'INBOUND' &&
-                      item.latestTimestamp > (readChatTimestamps[item.phone] ?? -Infinity)
+                    const isUnread = item.hasUnread
 
                     return (
                       <button

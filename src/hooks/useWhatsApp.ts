@@ -75,7 +75,19 @@ export function useMarkConversationRead(organizationId?: string) {
 
   return useMutation({
     mutationFn: (phone: string) => whatsappApi.markConversationRead(phone, organizationId),
-    onSuccess: () => {
+    onSuccess: (data, phone) => {
+      if (data.read) {
+        qc.setQueryData<Awaited<ReturnType<typeof whatsappApi.getConversations>>>(
+          [...qk.whatsapp.conversations, organizationId],
+          (current) => current && {
+            ...current,
+            conversations: current.conversations.map((conversation) =>
+              conversation.phone === phone ? { ...conversation, hasUnread: false } : conversation,
+            ),
+          },
+        )
+        qc.invalidateQueries({ queryKey: [...qk.whatsapp.conversations, organizationId] })
+      }
       qc.invalidateQueries({ queryKey: qk.badges })
     },
   })

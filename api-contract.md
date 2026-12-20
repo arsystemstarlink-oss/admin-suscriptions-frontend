@@ -1153,6 +1153,9 @@ Se calcula con agregaciones `count()` de Firestore sobre `whatsappConversations`
 (campo `hasUnread`) y `paymentReports` (campo `status`), sin leer documentos.
 Reemplaza las llamadas separadas del frontend (`/payment-reports/count` +
 coleccion completa de conversaciones solo para contar).
+`unreadChats` cuenta conversaciones, no mensajes: se activa con un mensaje entrante
+real y permanece activa aunque el bot o un admin responda después. Se limpia al
+marcar la conversación como leída o al eliminarla. No se activa por mensajes salientes.
 
 ---
 
@@ -1418,11 +1421,17 @@ Daily Job continúa procesando períodos y estados, pero no envía los mensajes 
     profileName?: string; // nombre que Twilio reportó del remitente
     lastMessage: WhatsAppMessage;
     messageCount: number;
+    hasUnread: boolean;  // estado compartido de la organización; independiente de la dirección del último mensaje
   }[];
   total: number;
 }
 // Error 401: UNAUTHORIZED
 ```
+
+**POST /api/whatsapp/conversations/:phone/read** devuelve `{ success: true, read: boolean }`.
+`read` es `false` si no existe una conversación. Marca como leída la conversación de
+la organización, sin borrar mensajes ni reordenar el listado; los demás administradores
+ven el mismo estado. Un nuevo entrante vuelve a activarla.
 
 **GET /api/whatsapp/messages/:phone** (requiere `Authorization: Bearer {accessToken}`)
 ```typescript

@@ -1380,6 +1380,7 @@ export interface WhatsAppConversation {
   profileName?: string
   lastMessage: WhatsAppMessage
   messageCount: number
+  hasUnread: boolean
 }
 
 export interface ConversationsResponse {
